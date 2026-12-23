@@ -8,9 +8,55 @@ string? data = null;
 string? pipe = null;
 for (int i = 0; i < args.Length; i++)
 {
-    if (args[i] == "--simulate") simulate = true;
-    else if (args[i] == "--data" && i + 1 < args.Length) data = args[++i];
-    else if (args[i] == "--pipe" && i + 1 < args.Length) pipe = args[++i];
+    string arg = args[i];
+    if (arg == "--simulate")
+    {
+        simulate = true;
+    }
+    else if (arg == "--data" || arg == "--pipe")
+    {
+        if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine($"Missing value for {arg}.");
+            return 2;
+        }
+        string value = args[++i];
+        if (arg == "--data") data = value;
+        else pipe = value;
+    }
+    else
+    {
+        Console.Error.WriteLine($"Unknown argument: {arg}");
+        return 2;
+    }
+}
+
+Mutex? mutex = null;
+if (!simulate)
+{
+    try
+    {
+        mutex = new Mutex(false, @"Global\BatteryGuard");
+        bool acquired;
+        try
+        {
+            acquired = mutex.WaitOne(0);
+        }
+        catch (AbandonedMutexException)
+        {
+            acquired = true;
+        }
+        if (!acquired)
+        {
+            Console.Error.WriteLine("BatteryGuard is already running.");
+            return 1;
+        }
+    }
+    catch (UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine("BatteryGuard is already running.");
+        return 1;
+    }
 }
 
 string defaultData = simulate
@@ -36,3 +82,5 @@ builder.Services.AddHostedService(_ => pipeServer);
 builder.Services.AddHostedService(_ => worker);
 using IHost host = builder.Build();
 await host.RunAsync();
+GC.KeepAlive(mutex);
+return 0;

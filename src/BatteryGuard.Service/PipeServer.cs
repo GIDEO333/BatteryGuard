@@ -28,20 +28,14 @@ public sealed class PipeServer : BackgroundService
         bool first = true;
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
-            {
-                await _slots.WaitAsync(stoppingToken);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-
             NamedPipeServerStream? stream = null;
             bool handedOff = false;
+            bool waiting = false;
             bool retry = false;
             try
             {
+                await _slots.WaitAsync(stoppingToken);
+                waiting = true;
                 stream = Create(requireFirst: first);
                 await stream.WaitForConnectionAsync(stoppingToken);
                 first = false;
@@ -53,9 +47,9 @@ public sealed class PipeServer : BackgroundService
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            catch (Exception e)
             {
-                _log.Write($"Pipe {_pipeName} unavailable: {e.Message}");
+                _log.Write($"Pipe {_pipeName} unavailable: {e.GetType().Name}: {e.Message}");
                 retry = true;
             }
             finally
@@ -63,7 +57,7 @@ public sealed class PipeServer : BackgroundService
                 if (!handedOff)
                 {
                     stream?.Dispose();
-                    _slots.Release();
+                    if (waiting) _slots.Release();
                 }
             }
 
@@ -136,19 +130,17 @@ public sealed class PipeServer : BackgroundService
     {
         var buffer = new byte[PipeProtocol.MaxBytes + 1];
         int count = 0;
+        using var timeout = new CancellationTokenSource(IdleTimeout);
         while (true)
         {
             int read;
-            using (var timeout = new CancellationTokenSource(IdleTimeout))
+            try
             {
-                try
-                {
-                    read = await stream.ReadAsync(buffer.AsMemory(count, buffer.Length - count), timeout.Token);
-                }
-                catch (OperationCanceledException)
-                {
-                    return (null, false);
-                }
+                read = await stream.ReadAsync(buffer.AsMemory(count, buffer.Length - count), timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return (null, false);
             }
             if (read == 0) return (null, false);
             int start = count;
