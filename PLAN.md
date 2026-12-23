@@ -32,7 +32,7 @@ Hanya kotak "Driver AppleSMC" dan "SMC" yang khusus MacBook. Kodenya dikurung di
 | SMC bisa diakses dari Windows di MacBookPro16,1 | Terbukti untuk kipas dan sensor |
 | Batas tetap berlaku saat Windows berjalan, tidur, atau mati | Menurut dokumentasi AlDente, ya; ada pengguna yang melaporkan gagal |
 | `BCLM` **ditulis dari Windows** di MacBookPro16,1 | **Terbukti di laptop ini, 23 Desember 2026** |
-| Logika 55-65%, jeda panas, pembacaan data | Sudah ditulis, lolos 51 tes dengan SMC simulasi |
+| Logika 55-65%, jeda panas, pembacaan data | Sudah ditulis, lolos 81 tes dengan SMC simulasi |
 
 ### Hasil audit 23 Desember 2026
 
@@ -48,6 +48,8 @@ Hanya kotak "Driver AppleSMC" dan "SMC" yang khusus MacBook. Kodenya dikurung di
 | SDK .NET 10 | Belum ada | Dipasang pemilik sebelum T0 |
 | Komponen Boot Camp | Berjalan normal | Biarkan. Jangan dihentikan atau dihapus |
 | Beban awal | CPU 12,26%, RAM 17 GB, termasuk agent | Hanya konteks; anggaran performa diukur per proses |
+
+**T4B, 23 Desember 2026:** service mengendalikan baterai asli. Mengisi menyala dalam 6 detik, berhenti dalam 5 detik, CPU 0,005%, memori 7 MB.
 
 ### Hasil Fase 0: lulus
 
@@ -137,7 +139,7 @@ Bila aplikasi crash, `BCLM` tertinggal di nilai terakhir. Pada mode Protect nila
 2. Tugas bertanda **[MANUSIA]** dilakukan pemilik di laptopnya. Jangan mengarang hasilnya. Berhenti dan minta hasilnya.
 3. SMC hanya boleh ditulis lewat `SmcBattery.EnsureLimit`. **Hanya kunci `BCLM`, hanya 50-100.** Jangan pernah menulis kunci lain, termasuk untuk mencoba-coba.
 4. Jangan mematikan Memory Integrity, Secure Boot, blocklist driver, atau antivirus. Jangan memakai test signing.
-5. Jangan mengubah `ChargePolicy.cs`, `Smc.cs`, `GuardEngine.cs`, `SettingsStore.cs`, `SimulatedSmc.cs`, `PipeProtocol.cs`, atau tes yang ada agar tes lulus. Bila tampak salah, berhenti dan jelaskan.
+5. Jangan mengubah `ChargePolicy.cs`, `Smc.cs`, `GuardEngine.cs`, `SettingsStore.cs`, `SimulatedSmc.cs`, `PipeProtocol.cs`, folder `Core/Ui`, atau tes yang ada agar tes lulus. Bila tampak salah, berhenti dan jelaskan.
 6. Jangan menambah paket NuGet selain yang disebut di tugas.
 7. Bila satu kriteria gagal 3 kali, berhenti dan laporkan perintah, output, dan dugaan sebab.
 8. File tes yang sudah ada **terkunci**. Agent boleh menambah tes baru, tetapi tidak boleh mengubah, melewati, atau menghapus tes lama.
@@ -159,7 +161,7 @@ BatteryGuard/
   src/BatteryGuard.Cli/       T4         batteryguard.exe
   src/BatteryGuard.Tray/      T5, T6     UI WinForms
   scripts/                    T7         install.ps1, uninstall.ps1
-  tests/BatteryGuard.Tests/   SUDAH ADA  57 kasus tes setelah T2
+  tests/BatteryGuard.Tests/   SUDAH ADA  112 kasus tes setelah T4
 ```
 
 ### Kunci SMC yang dibaca
@@ -411,49 +413,79 @@ Font JetBrains Mono Regular dan Bold (lisensi OFL, file dan lisensinya disertaka
 6. Menu tray memakai warna solid.
 
 ### T5 [AGENT] Tray dan jendela utama
-`BatteryGuard.Tray` (WinForms, `net10.0-windows`), satu instance, tanpa hak admin. Status diambil tiap 5 detik saat jendela terbuka, 30 detik saat tertutup.
 
-| File | Isi |
+Logikanya **sudah jadi dan teruji** di `src/BatteryGuard.Core/Ui`: `StatusText` (semua kalimat status), `UiCommand` (kolom perintah), `UiLogic` (batas dan 100 batang), `HistoryReader` (data grafik). Jangan mengubahnya dan jangan menulis ulang kalimatnya di tempat lain.
+
+**File yang boleh dibuat** di `src/BatteryGuard.Tray/`: `BatteryGuard.Tray.csproj` (`net10.0-windows`, WinForms, `WinExe`, `AssemblyName` = `BatteryGuard`), `app.manifest`, `Program.cs`, `TrayIcon.cs`, `MainForm.cs`, `ScreenState.cs`, `Screen.cs`, `Theme.cs`, `Backdrop.cs`, `ScreenAccessibility.cs`. Font ada di `Fonts/`, dijadikan embedded resource; `OFL.txt` ikut disalin ke output.
+**Boleh diubah:** `BatteryGuard.slnx`, `PROGRESS.md`. Tidak ada paket baru.
+
+```csharp
+// Semua yang perlu digambar. Tidak ada I/O di sini.
+public sealed record ScreenState(GuardReply? Reply, bool OnAc, bool History, int HistoryHours, HistoryBar[] Bars,
+    int Row, int Start, int Stop, string Input, int Caret, bool InputFocused, string Message, string? Hover, bool Solid);
+public static class Screen
+{
+    public static readonly Size Size = new(640, 590);
+    public static void Paint(Graphics g, ScreenState s, float scale);
+    public static string? HitTest(Point logicalPoint, ScreenState s);   // id kontrol, atau null
+}
+```
+
+**Tata letak, piksel pada skala 100%.** Kiri isi x = 24, lebar isi 592.
+
+| Bagian | Posisi |
 |---|---|
-| `Program.cs` | satu instance, `ApplicationContext`, mode DPI |
-| `PipeClient.cs` | semua komunikasi pipe, async |
-| `TrayIcon.cs` | ikon angka 16-32 px, menu |
-| `MainForm.cs` | jendela tanpa bingkai 640 x 590, bisa digeser lewat bilah atas, keyboard dan mouse |
-| `Screen.cs` | menggambar seluruh layar dari satu objek status; tanpa I/O |
-| `Backdrop.cs` | transparansi dan cadangannya |
-| `CommandLine.cs` | fungsi murni: teks menjadi perintah atau pesan salah |
-| `StatusText.cs` | fungsi murni: status menjadi judul, keterangan, warna |
-| `Theme.cs` | token di atas |
+| Bilah atas | y 0-44, garis bawah di y 44. `batteryguard` bold di x 24. Tab `now` dan `history` mulai x 149, tinggi 44, padding kiri-kanan 12, latar tab aktif putih alpha 14%. `×` di kotak 44 x 44 paling kanan |
+| Judul status | y 66-98, 24 px bold, warna menurut `Tone` |
+| Keterangan | y 100, baris 22 px, maksimal 2 baris, InkSoft, dibungkus per kata |
+| 100 batang baterai | y 158-218. Batang ke-i di x = 24 + i * 5.9, lebar 4.3. `Full` = warna Tone, `Band` = Band alpha 62%, `Empty` = putih alpha 16% |
+| Garis rentang | y 222-226, dari batang `Start` sampai `Stop`, warna Band. Hanya bila `Guarded` |
+| Label rentang | baseline y 238, warna Band. Start rata kanan 6 px di kiri garis, Stop rata kiri 6 px di kanan garis, dijaga tetap di dalam isi |
+| Tiga baris pengaturan | mulai y 254, tinggi 44. Sorotan baris terpilih x 12-628, putih alpha 10%. Label x 24. `‹` di 480-524, nilai bold di tengah 524-584, `›` di 584-628 |
+| Angka | y 396: `temp 33.5°C   health 83%   cycles 188`, nama InkSoft, nilai bold Ink, jarak 32 |
+| Baris balasan | y 460, InkSoft |
+| Kolom perintah | y 486-532, x 24-616, putih alpha 9%, sudut 4. `>` bold warna Tone di x 38, teks x 58. Kosong: `limit 55 65` InkSoft |
+| Tombol bawah | garis di y 546, tinggi 44, x mulai 24, jarak 24. Tombol pintasan bold Ink, keterangannya InkSoft |
 
-Urutan jendela dari atas: bilah nama dan tab, judul status, keterangan, 100 batang baterai (1 batang = 1%), garis rentang, tiga baris pengaturan, angka suhu/kesehatan/siklus, baris balasan, kolom perintah, tombol pintasan.
+Label baris: `start charging at`, `stop charging at`, `pause when battery hits 40°C` (angka dari `HeatPauseC`; nilai `on` atau `off`). Tombol bawah: `F2 charge to 100% once` / `F2 cancel full charge`, `F3 turn protection off` / `F3 turn protection on`; bila service tidak terjangkau atau `Health` = error: hanya `F5 reconnect`.
 
-| Status | Title | Detail | Warna |
-|---|---|---|---|
-| Holding | Holding at 61% | Running on charger power. Charging resumes at 55%. | Charge |
-| Charging | Charging to 65% | Charging then stops until the battery drops to 55%. | Charge |
-| HeatPause | Charging paused: too hot | Battery is 41.2°C. Charging resumes at 37°C. | Heat |
-| FullOnce | Charging to 100% once | The 65% limit returns automatically afterwards. | Charge |
-| Off | Protection is off | The battery will charge to 100% while plugged in. | Idle |
-| Charger dilepas | On battery, 61% | The 65% limit applies again when you plug in. | Charge |
-| Driver sibuk | Charging control unavailable | A fan control app is using the SMC. Close it, then reconnect. | Idle |
-| Driver tidak ada | SMC driver not installed | Install the driver using the setup guide, then reconnect. | Idle |
-| Service mati | BatteryGuard service stopped | Start the service to control charging. | Idle |
-| Conflict | Another app changed the limit | Close that app, then set your limit again. | Idle |
+**Perilaku**
+- Tidak ada bingkai Windows; geser jendela lewat bilah atas. Sudut 8, garis tepi putih alpha 22%. Tidak bisa diubah ukurannya. Posisi terakhir diingat dan selalu berada di dalam layar.
+- Panah atas/bawah memilih baris; kiri/kanan 1%, Shift + kiri/kanan 5%; tombol `‹` `›` bisa ditahan. Pakai `UiLogic.MoveStart/MoveStop`. Layar berubah langsung, `UiCommand.SetLimits` dikirim 400 ms setelah perubahan terakhir. Selama menunggu, jawaban status tidak boleh menimpa angka yang sedang diubah.
+- Bila kolom perintah berisi teks, kiri/kanan menggerakkan kursor teks. Mengetik huruf langsung mengisi kolom. Enter menjalankan `UiCommand.Parse`. Maksimal 60 karakter; Ctrl+V didukung.
+- Tab berpindah tab. F2, F3, F5 seperti di atas. Esc mengosongkan kolom perintah, atau menutup jendela bila sudah kosong.
+- Jawaban `ok:false` ditampilkan di baris balasan. Baris itu dikosongkan pada tindakan berikutnya.
+- Status diambil lewat `PipeClient` tiap 5 detik saat jendela terbuka, 30 detik saat tertutup, dan segera setelah perintah. `OnAc` dari `SystemInformation.PowerStatus`.
+- Tray: ikon angka persen, latar warna Tone. Klik kiri membuka atau menutup jendela. Menu: `Open BatteryGuard`, `Charge to 100% once`, `Turn protection off` / `on`, `Close tray icon`. Lepaskan handle ikon lama dengan `DestroyIcon`. Pulihkan ikon saat Explorer dimulai ulang.
+- Satu instance; instance kedua membuka jendela yang pertama.
+- Menutup jendela melepaskan form dan bitmap-nya. Service tidak ikut berhenti.
+- Argumen: `--pipe <nama>`, `--history <folder>` (default `%ProgramData%\BatteryGuard\history`), `--show` (langsung membuka jendela), `--render <folder>`. Argumen salah: keluar kode 2.
+- `--render <folder>`: tanpa jendela dan tanpa service, simpan PNG dari `Screen.Paint` di atas GroundSolid: `holding`, `charging`, `heat`, `fullonce`, `off`, `battery`, `noservice`, `conflict`, `history` (data contoh), masing-masing pada skala 1 dan 2. Untuk `holding` buat juga versi Ground transparan di atas latar putih dan hitam.
 
-"Charger dilepas" diambil dari `SystemInformation.PowerStatus`, bukan dari service, dan hanya mengganti teks saat statusnya Holding, Charging, atau FullOnce.
+**Lulus bila**
+1. Build tanpa warning; semua tes lama hijau.
+2. Hasil `--render` dibandingkan dengan `docs/ui/terminal-1.png` dan `terminal-2.png`: tidak ada teks terpotong, bertumpuk, atau keluar dari kotaknya.
+3. Terhadap service `--simulate`: tiap tombol, pintasan, dan perintah dicoba; hasilnya cocok dengan `batteryguard status`.
+4. UI tetap bisa digeser dan diklik saat service dihentikan, lalu pulih sendiri.
+5. Buka-tutup jendela 50 kali: jumlah GDI object dan memori tidak terus naik.
+6. Anggaran performa diukur dan dilaporkan.
 
-- Panah atas/bawah memilih baris, kiri/kanan mengubah 1%, Shift + kiri/kanan 5%. Tombol `‹` `›` melakukan hal yang sama dengan mouse, dan bisa ditahan. Rentang 50-95 dan 55-100, jarak minimal 5. Gambar berubah langsung; perintah dikirim 400 ms setelah perubahan terakhir.
-- Tab berpindah tab. F2 isi penuh sekali atau batalkan, F3 matikan atau nyalakan perlindungan, F5 sambungkan lagi, Esc menutup jendela. Mengetik huruf langsung mengisi kolom perintah.
-- Perintah: `limit 55 65`, `heat on`, `heat off`, `full`, `off`, `on`, `history`, `history 7`. Yang salah dibalas dengan contoh yang benar.
-- Menu tray: Open BatteryGuard, Charge to 100% once, Turn protection off, Close tray icon. Menutup ikon tidak mematikan service.
-- Karena layar digambar sendiri, sediakan `AccessibleObject` untuk judul status, tiap baris, tiap tombol, dan kolom perintah agar terbaca Narrator.
+### T6 [AGENT] Tab history
 
-**Lulus bila:** `CommandLine` punya tes untuk tiap perintah dan masukan salah; teks tetap terbaca di atas latar putih dan hitam; jendela bisa digeser tanpa tersendat; ketiga cadangan GroundSolid yang bisa dipicu telah dicoba; tiap baris tabel status punya tes untuk `StatusText`; semua status bisa ditampilkan dari `--simulate`; tampilan utuh pada skala 100% dan 200%; UI tetap bisa diklik saat service dihentikan; angka CPU, memori, dan waktu buka dilaporkan terhadap anggaran.
+Pakai `HistoryReader.Read` di background, diperbarui tiap menit saat tab terbuka. Digambar oleh `Screen`, tanpa paket tambahan.
 
-### T6 [AGENT] Tab Riwayat
-Dua grafik batang terpisah dari file CSV, digambar dengan GDI+ tanpa paket tambahan: isi baterai (rentang diarsir) dan suhu (garis di batas panas), masing-masing 78 batang rata-rata. Pilihan 24 jam dan 7 hari. File dibaca di background. Celah data dibiarkan tanpa batang.
+| Bagian | Posisi |
+|---|---|
+| Judul | y 66-98, Ink: `Battery, last 24 hours` atau `Battery, last 7 days` |
+| `battery level` | y 116, InkSoft |
+| Grafik isi | y 144-284. Batang ke-i di x = 68 + i * 7, lebar 5, warna Charge. Skala dari `SocRange`. Rentang Start-Stop diarsir Band alpha 26%, labelnya di x 24 |
+| `battery temperature` | y 302, InkSoft |
+| Grafik suhu | y 330-426, warna InkSoft, skala dari `TempRange`. Garis Heat 1.5 px di `HeatPauseC`, labelnya di x 24 |
+| Sumbu waktu | y 434: `24 hours ago` atau `7 days ago` di kiri, `now` di kanan |
 
-**Lulus bila:** 7 hari data (sekitar 10.000 baris) tampil di bawah 1 detik tanpa membekukan UI; file kosong menampilkan "No history yet. Charts appear after a few minutes."; baris rusak dilewati.
+Batang tanpa data tidak digambar. Bila semuanya kosong: `No history yet. Charts appear after a few minutes.` Perintah `history` dan `history 7` memilih rentang.
+
+**Lulus bila:** 7 hari data (sekitar 10.000 baris) tampil di bawah 1 detik tanpa membekukan UI; folder kosong dan baris rusak tidak membuat crash.
 
 ---
 
