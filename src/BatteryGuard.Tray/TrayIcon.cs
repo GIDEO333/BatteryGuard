@@ -18,6 +18,9 @@ public sealed class TrayApp : ApplicationContext
     [DllImport("user32.dll")]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
     private readonly string _pipe;
     private readonly string _historyFolder;
     private readonly DispatcherWindow _dispatcher;
@@ -208,7 +211,7 @@ public sealed class TrayApp : ApplicationContext
         if (_form is not null && !_form.IsDisposed)
         {
             if (!_form.Visible) _form.Show();
-            _form.Activate();
+            BringForward(_form);
             RequestRefresh();
             return;
         }
@@ -219,8 +222,17 @@ public sealed class TrayApp : ApplicationContext
         };
         _form = form;
         form.Show();
-        form.Activate();
+        BringForward(form);
         RequestRefresh();
+    }
+
+    private static void BringForward(MainForm form)
+    {
+        form.TopMost = true;
+        form.TopMost = false;
+        form.BringToFront();
+        form.Activate();
+        SetForegroundWindow(form.Handle);
     }
 
     private void CloseWindow()

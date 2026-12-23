@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using BatteryGuard.Core;
 using BatteryGuard.Core.Ui;
 
@@ -10,6 +11,11 @@ internal sealed record ProgramOptions(string? Pipe, string? History, bool Show, 
 
 internal static class Program
 {
+    private const int AsfwAny = -1;
+
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int dwProcessId);
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -34,6 +40,7 @@ internal static class Program
         {
             try
             {
+                AllowSetForegroundWindow(AsfwAny);
                 using var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\BatteryGuard-Tray-Show");
                 showEvent.Set();
             }
