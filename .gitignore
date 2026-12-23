@@ -3,3 +3,5 @@ obj/
 publish/
 *.user
 .vs/
+docs/ui/render/
+docs/ui/hasil-ui.zip
