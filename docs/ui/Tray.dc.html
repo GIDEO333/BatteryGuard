@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Ikon tray dan menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 640px; height: 300px; box-sizing: border-box; padding: 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; background: #C9D4DD; color: #15232F; font-family: 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif; font-size: 14px; line-height: 20px">
+  <div style="display: flex; flex-direction: column; gap: 20px">
+    <h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 600">Ikon di taskbar</h1>
+    <div style="display: flex; align-items: center; gap: 12px"><svg width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="Ditahan atau mengisi" style="flex: none"><rect width="32" height="32" rx="6" fill="#1B5E9E"></rect><text x="16" y="22" text-anchor="middle" font-size="18" font-weight="700" fill="#FFFFFF">61</text></svg><span>Ditahan atau mengisi</span></div><div style="display: flex; align-items: center; gap: 12px"><svg width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="Dijeda karena panas" style="flex: none"><rect width="32" height="32" rx="6" fill="#B84A0A"></rect><text x="16" y="22" text-anchor="middle" font-size="18" font-weight="700" fill="#FFFFFF">58</text></svg><span>Dijeda karena panas</span></div><div style="display: flex; align-items: center; gap: 12px"><svg width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="Mati atau ada masalah" style="flex: none"><rect width="32" height="32" rx="6" fill="#5F6E7A"></rect><text x="16" y="22" text-anchor="middle" font-size="18" font-weight="700" fill="#FFFFFF">61</text></svg><span>Mati atau ada masalah</span></div>
+  </div>
+  <div style="align-self: start; display: flex; flex-direction: column; background: #FFFFFF; border: 1px solid #A9B6C1; border-radius: 8px; overflow: hidden">
+    <p style="margin: 0; padding: 14px 16px; font-weight: 600; border-bottom: 1px solid #C3CDD5">Baterai ditahan di 61%</p>
+    <button style="height: 44px; padding: 0 16px; border: 0; background: transparent; color: #15232F; font: inherit; text-align: left; cursor: pointer">Buka BatteryGuard</button><button style="height: 44px; padding: 0 16px; border: 0; background: transparent; color: #15232F; font: inherit; text-align: left; cursor: pointer">Isi penuh sekali</button><button style="height: 44px; padding: 0 16px; border: 0; background: transparent; color: #15232F; font: inherit; text-align: left; cursor: pointer">Matikan perlindungan</button><button style="height: 44px; padding: 0 16px; border: 0; border-top: 1px solid #C3CDD5; background: transparent; color: #15232F; font: inherit; text-align: left; cursor: pointer">Tutup ikon tray</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":640,"height":300}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

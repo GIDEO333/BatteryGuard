@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BatteryGuard.Core/BatteryGuard.Core.csproj" />
+    <Project Path="src/BatteryGuard.Probe/BatteryGuard.Probe.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BatteryGuard.Tests/BatteryGuard.Tests.csproj" />
+  </Folder>
+</Solution>

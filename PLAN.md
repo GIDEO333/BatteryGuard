@@ -1,0 +1,397 @@
+# BatteryGuard: rencana pembuatan aplikasi manajemen baterai untuk Windows
+
+**Tujuan:** charger boleh dicolok terus, tetapi baterai ditahan di sekitar 55-65% dan tidak diisi saat panas.
+**Perangkat:** MacBook Pro 16" 2019 (Intel, chip T2), Windows 10 Pro 22H2 berjalan langsung dari SSD USB eksternal.
+**Pembaca:** pemilik laptop (bagian 1-3) dan AI coding agent yang mengeksekusi (bagian 4 dan seterusnya).
+
+---
+
+## 1. Ringkasan
+
+Aplikasinya 100% aplikasi Windows. macOS tidak dipakai. Letak Windows di SSD eksternal tidak mengubah desain.
+
+Satu bagian tetap khusus MacBook: **tombol untuk menghentikan pengisian**. Windows tidak punya perintah umum "berhenti mengisi di 65%". Di laptop ini yang mengatur pengisian adalah SMC di chip T2, dan batasnya disimpan di nilai bernama `BCLM`.
+
+```mermaid
+flowchart LR
+  UI[Aplikasi tray] --> SVC[Service Windows]
+  CLI[CLI untuk AI agent] --> SVC
+  SVC --> CORE[Logika 55-65% dan suhu]
+  CORE --> DRV[Driver AppleSMC]
+  DRV --> SMC[SMC di chip T2: BCLM]
+  SMC --> BAT[Pengisian baterai]
+```
+
+Hanya kotak "Driver AppleSMC" dan "SMC" yang khusus MacBook. Kodenya dikurung di satu file (`AppleSmcTransport.cs`).
+
+### Status bukti
+
+| Hal | Status |
+|---|---|
+| `BCLM` membatasi pengisian di MacBookPro16,1 | Terbukti di Linux |
+| SMC bisa diakses dari Windows di MacBookPro16,1 | Terbukti untuk kipas dan sensor |
+| Batas tetap berlaku saat Windows berjalan, tidur, atau mati | Menurut dokumentasi AlDente, ya; ada pengguna yang melaporkan gagal |
+| `BCLM` **ditulis dari Windows** di MacBookPro16,1 | **Belum terbukti. Diuji di Fase 0** |
+| Logika 55-65%, jeda panas, pembacaan data | Sudah ditulis, lolos 20 tes dengan SMC simulasi |
+
+### Hasil audit 23 Desember 2026
+
+| Hal | Hasil | Dampak |
+|---|---|---|
+| Model | MacBookPro16,1 | Sesuai |
+| Baterai | 84% (73.860 / 87.900) | Layak dilanjutkan; tidak ada tanda fisik rusak |
+| Angka dari Windows | Cycle count 0; kapasitas berlabel mWh tetapi kemungkinan mAh x 10 | Jangan dipakai. Baca `B0CT`, `B0FC`, `B0DC` dari SMC; harapan sekitar 7386 / 8790 mAh |
+| Driver SMC | Belum ada; `ACPI\\APP0001` hanya memakai null driver Apple | Dipasang pada T1. Jangan membuat driver sendiri |
+| Memory Integrity | Tidak aktif | Bukan penghalang. Jangan diubah |
+| SSD | Enclosure USB (RTL9210), bukan Thunderbolt | Akses SMC tidak terpengaruh. Uji sleep (G6) lebih penting |
+| Sleep | S3 dan Hibernate | G6 menguji keduanya |
+| SDK .NET 10 | Belum ada | Dipasang pemilik sebelum T0 |
+| Komponen Boot Camp | Berjalan normal | Biarkan. Jangan dihentikan atau dihapus |
+| Beban awal | CPU 12,26%, RAM 17 GB, termasuk agent | Hanya konteks; anggaran performa diukur per proses |
+
+**Fase 0 menentukan proyek lanjut atau berhenti. Jangan membuat UI sebelum Fase 0 lolos.**
+
+---
+
+## 2. Keputusan dan asumsi
+
+Yang bertanda (A) adalah asumsi karena belum dijawab. Ubah di sini sebelum eksekusi bila tidak cocok.
+
+| Topik | Keputusan | Alasan |
+|---|---|---|
+| Fitur v1 (A) | Batas charging, Sailing, Heat Protection, monitor, CLI | Semua kandidat; Fase 1 sudah berguna walau sisanya ditunda |
+| macOS (A) | Dianggap tidak tersedia | Semua tes dan pemulihan bisa dilakukan tanpa macOS |
+| Eksekutor (A) | Netral, model apa pun | Tugas kecil, dengan kriteria lulus yang bisa dijalankan |
+| Bahasa program | C# / .NET 10, WinForms | Akses driver dan service Windows langsung. .NET 8 sudah habis masa dukungannya (10 Nov 2026); .NET 10 sampai Nov 2028. Tauri + Rust menambah dua lapis tanpa manfaat di sini |
+| Driver | `AppleSMC` yang dibawa Macs Fan Control 1.5.16 | Sudah ditandatangani, mendukung T2, dan bisa menulis `BCLM`. Modul T2 PawnIO yang ditandatangani hanya boleh menulis kunci kipas |
+| Default | Berhenti 65%, mulai lagi 55%, jeda di 40°C, lanjut di 37°C | Dari diskusi awal; bisa diubah pengguna |
+| Batas terendah | 50% | Rentang yang dipakai OpenBootCamp di Windows |
+
+**Arti "powerful" di sini:** andal, bukan banyak fitur. Batas tetap benar setelah sleep, restart, dan crash, dan bisa dikendalikan AI agent.
+
+**Di luar v1:** kontrol kipas, kalibrasi otomatis, menguras baterai saat dicolok, merek laptop lain, akses jaringan.
+
+### Anggaran performa (wajib, diuji di T5, T6, T7)
+
+Angka ini target desain, belum hasil pengukuran.
+
+| Ukuran | Target |
+|---|---|
+| CPU service dan tray saat jendela tertutup | rata-rata di bawah 0,1% selama 10 menit, untuk tiap proses |
+| Memori service (Private Working Set) | di bawah 40 MB |
+| Memori tray, jendela tertutup / terbuka | di bawah 40 MB / 80 MB |
+| Klik ikon sampai jendela tampil | di bawah 500 ms; pertama kali di bawah 1 detik |
+| Slider digeser | mengikuti kursor, tanpa menunggu service |
+| Pekerjaan di UI thread | tidak ada yang lebih dari 50 ms |
+
+Cara mencapainya:
+- UI thread tidak pernah memanggil pipe, membaca file, atau menunggu. Semua lewat `async`, dengan batas waktu 2 detik.
+- Jendela dibuat saat dibuka dan di-`Dispose` saat ditutup. Yang selalu hidup hanya ikon tray.
+- Gambar ulang hanya bila data berubah, dengan `DoubleBuffered = true`. Tidak ada animasi yang berjalan terus.
+- Tanpa WebView, Electron, atau library UI. Font memakai Segoe UI bawaan Windows.
+- Riwayat dirata-rata menjadi maksimal 350 titik sebelum digambar.
+- Bila target memori gagal, laporkan angkanya. Jangan mengganti teknologi tanpa persetujuan.
+
+---
+
+## 3. Cara kerja Sailing
+
+`BCLM` hanya batas atas. Batas bawah dibuat dengan memindahkan nilainya:
+
+```
+65% ───●───────────────╮                      ╭──● capai 65 → BCLM = 55 (tahan)
+      ╱                 ╲ turun alami, pelan ╱
+55% ─╯                   ╰───────●──────────╯
+                                 capai 55 → BCLM = 65 (isi)
+```
+
+| Kondisi | Nilai BCLM | Status |
+|---|---|---|
+| SoC >= 65 | 55 | Holding |
+| SoC <= 55 | 65 | Charging |
+| Di antara keduanya | ikut status terakhir; saat baru menyala: tahan | |
+| Suhu >= 40°C, sampai turun ke 37°C | 50 | HeatPause |
+| "Isi penuh sekali" | 100, lalu kembali otomatis | FullOnce |
+| Dimatikan pengguna | 100 | Off |
+
+Bila aplikasi crash, `BCLM` tertinggal di nilai terakhir. Pada mode Protect nilainya 50-65, jadi baterai tetap terlindungi. Pada FullOnce nilainya 100 sampai service hidup lagi.
+
+**Keterbatasan:** jeda panas tidak bisa menghentikan pengisian bila isi baterai di bawah 50%.
+
+---
+
+## 4. Aturan untuk agent (wajib)
+
+1. Kerjakan **satu tugas per sesi**, berurutan. Commit setelah semua kriteria lulus.
+2. Tugas bertanda **[MANUSIA]** dilakukan pemilik di laptopnya. Jangan mengarang hasilnya. Berhenti dan minta hasilnya.
+3. SMC hanya boleh ditulis lewat `SmcBattery.EnsureLimit`. **Hanya kunci `BCLM`, hanya 50-100.** Jangan pernah menulis kunci lain, termasuk untuk mencoba-coba.
+4. Jangan mematikan Memory Integrity, Secure Boot, blocklist driver, atau antivirus. Jangan memakai test signing.
+5. Jangan mengubah `ChargePolicy.cs`, `Smc.cs`, atau tes yang ada agar tes lulus. Bila tampak salah, berhenti dan jelaskan.
+6. Jangan menambah paket NuGet selain yang disebut di tugas.
+7. Bila satu kriteria gagal 3 kali, berhenti dan laporkan perintah, output, dan dugaan sebab.
+8. File tes yang sudah ada **terkunci**. Agent boleh menambah tes baru, tetapi tidak boleh mengubah, melewati, atau menghapus tes lama.
+9. Mulai sesi dengan membaca `PROGRESS.md`. Akhiri sesi dengan menambah satu entri: tugas, hasil tiap kriteria, keputusan kecil yang diambil, jumlah percobaan, dan perkiraan token.
+10. "Lulus" harus dibuktikan dengan output perintah asli, bukan pernyataan. Pemilik boleh meminta peninjauan model lain, tetapi tidak wajib.
+11. Jangan menyalin kode dari ChargeGuard (lisensi nonkomersial). OpenBootCamp berlisensi MIT; atribusinya ada di `NOTICE.txt`.
+
+---
+
+## 5. Struktur
+
+```
+BatteryGuard/
+  PLAN.md  PROGRESS.md  NOTICE.txt  BatteryGuard.slnx
+  docs/ui/                    SUDAH ADA  gambar dan sumber desain UI
+  src/BatteryGuard.Core/      SUDAH ADA  logika, pembacaan SMC, akses driver
+  src/BatteryGuard.Probe/     SUDAH ADA  smcprobe.exe untuk Fase 0
+  src/BatteryGuard.Service/   T2, T3     loop dan named pipe (LocalSystem)
+  src/BatteryGuard.Cli/       T4         batteryguard.exe
+  src/BatteryGuard.Tray/      T5, T6     UI WinForms
+  scripts/                    T7         install.ps1, uninstall.ps1
+  tests/BatteryGuard.Tests/   SUDAH ADA  20 kasus tes dan SimulatedSmc
+```
+
+### Kunci SMC yang dibaca
+
+| Kunci | Isi | Format |
+|---|---|---|
+| `BCLM` | Batas pengisian, % (satu-satunya yang ditulis) | 1 byte |
+| `BRSC` | Isi baterai, % | 2 byte big-endian |
+| `B0AC` | Arus, mA; positif = mengisi | 2 byte big-endian, bertanda |
+| `TB0T` | Suhu baterai, °C | 2 byte big-endian dibagi 256, atau 4 byte float little-endian |
+| `B0CT` | Cycle count | 2 byte big-endian |
+| `B0FC` / `B0DC` | Kapasitas penuh sekarang / desain, mAh | 2 byte big-endian |
+
+Persentase dari SMC bisa berbeda beberapa persen dari ikon Windows. Logika selalu memakai `BRSC`; UI menampilkan `BRSC`.
+
+### Driver `\\.\APPLESMC`
+
+- Hanya satu program boleh membukanya pada satu waktu. Error 5 berarti sedang dipakai.
+- Buka, kerjakan, tutup di setiap panggilan. Jangan menyimpan handle.
+- Macs Fan Control, OpenBootCamp, atau aplikasi SMC lain harus ditutup.
+
+---
+
+## 6. Fase 0: pembuktian di laptop asli
+
+### T0 [AGENT] Bangun smcprobe
+Prasyarat: `dotnet --list-sdks` menampilkan versi 10. Bila tidak, berhenti dan minta pemilik memasangnya.
+```
+dotnet test
+dotnet publish src/BatteryGuard.Probe -c Release -r win-x64 --self-contained -o publish/probe
+```
+**Lulus bila:** 20 tes hijau dan `publish/probe/smcprobe.exe` ada. Bila restore paket tes gagal, ganti versinya dengan yang dihasilkan `dotnet new xunit`.
+
+### T1 [MANUSIA] Uji di MacBook
+
+**Persiapan**
+1. Buat Windows restore point dan catat versi Windows (`winver`).
+2. Cek model: `(Get-CimInstance Win32_ComputerSystem).Model`. Harapannya `MacBookPro16,1` atau `MacBookPro16,4`.
+3. Buka PowerShell sebagai Administrator: `sc.exe query AppleSMC`.
+   - `RUNNING`: lanjut ke pengujian.
+   - `STOPPED`: `sc.exe start AppleSMC`.
+   - Tidak ada: unduh Macs Fan Control 1.5.16 dari
+     `https://github.com/crystalidea/macs-fan-control/releases/download/v1.5.16/macsfancontrol_setup.exe`
+4. Sebelum memasangnya, jalankan `Get-FileHash macsfancontrol_setup.exe`. SHA-256 harus
+   `a87e90fb6bee36be1a8076f79b9a90c79ad386680b26485eb04705e09bb8439c`. **Bila beda, jangan dipasang.**
+5. Pasang, biarkan kipas di Auto, matikan autostart-nya, tutup aplikasinya, lalu ulangi langkah 3.
+
+Bila Windows menolak driver karena Memory Integrity atau blocklist: **berhenti dan laporkan**. Jangan mematikan perlindungannya.
+
+6. Cek kondisi baterai: `powercfg /batteryreport`, lalu bandingkan Full Charge Capacity dengan Design Capacity. Laptop ini keluaran 2019, jadi baterainya mungkin sudah aus. **Bila bodi menggembung, trackpad terangkat, atau baterai cepat sekali habis: berhenti dan bawa ke servis dulu.**
+
+**Pengujian** (jalankan `smcprobe` dari folder `publish/probe`)
+
+| # | Langkah | Lulus bila |
+|---|---|---|
+| G1 | `smcprobe` | `BCLM` 1 byte; `BRSC` mendekati persen di Windows; suhu masuk akal (sekitar 20-45°C) |
+| G2 | Catat BCLM awal. `smcprobe set 80` | "BCLM after: 80" |
+| G3 | Isi baterai 50-90%, charger terpasang. Set batas = isi + 3, lalu `smcprobe watch` | Pengisian berhenti di sekitar batas; arus mendekati 0 |
+| G4 | Charger terpasang, set batas = isi - 5 (minimal 50), pantau 30 menit | Arus mendekati 0. **Catat bila arus terus di bawah -300 mA** |
+| G5 | Restart ke Windows, `smcprobe` | BCLM tidak berubah |
+| G6 | Tidurkan 15 menit, bangunkan, `smcprobe`. Ulangi dengan Hibernate | BCLM tidak berubah dan driver masih menjawab |
+| G7 | Matikan laptop semalam dengan charger, batas 65, isi awal di bawah 60 | Isi paginya sekitar 65% |
+
+**Mengembalikan semula:** `smcprobe set 100`. Bila tidak bisa, lakukan SMC reset sesuai petunjuk Apple untuk notebook dengan chip T2; reset mengembalikan `BCLM` ke 100.
+
+**Keputusan**
+
+| Hasil | Tindakan |
+|---|---|
+| G1-G6 lulus | Lanjut Fase 1 |
+| G4 menunjukkan baterai terkuras saat dicolok | Lanjut, tetapi default `ResumeAt` = `StopAt` - 5, karena jarak lebar justru menambah cycle |
+| G5 atau G6 gagal | Lanjut. Service memasang ulang batas, tetapi perlindungan saat tidur atau mati tidak dijanjikan |
+| G7 gagal | Lanjut. Tulis di UI bahwa batas tidak berlaku saat laptop mati |
+| G2 atau G3 gagal | Coba fitur charge limit di OpenBootCamp. Bila di sana berhasil, bandingkan kodenya. Bila gagal juga, **hentikan proyek** |
+
+---
+
+## 7. Fase 1: MVP tanpa UI
+
+### T2 [AGENT] Service
+Buat `BatteryGuard.Service` (Worker, `net10.0-windows`), paket `Microsoft.Extensions.Hosting.WindowsServices`, nama service `BatteryGuard`.
+
+- `SettingsStore`: `%ProgramData%\BatteryGuard\settings.json`. Tulis ke file sementara lalu ganti secara atomik. File rusak atau gagal `Validate()`: pakai default dan catat di log.
+- `GuardLoop.TickAsync()` setiap 30 detik: `ReadBattery` -> `ChargePolicy.Decide` -> `EnsureLimit`. Bila `FullOnceDone`, simpan `Mode = Protect`.
+- Terima `ISmcTransport` dan `TimeProvider` lewat konstruktor agar bisa diuji. Satu `SemaphoreSlim` melindungi tick dan perintah pipe.
+- Saat start: jalankan service driver `AppleSMC` bila berhenti (tunggu maksimal 5 detik).
+- Error SMC: jangan menulis apa pun, catat log, coba lagi di tick berikutnya. Setelah 3 kali berturut-turut, status menjadi `Error`. Service tidak boleh crash.
+- Bila `BCLM` diubah pihak lain lebih dari 3 kali dalam 10 menit, berhenti menulis dan beri status `Conflict` sampai pengguna mengubah pengaturan.
+- Riwayat: `%ProgramData%\BatteryGuard\history\yyyy-MM-dd.csv`, satu baris per menit (`waktu,soc,arus,suhu,bclm,status`), hapus yang lebih tua dari 90 hari.
+- Saat berhenti: biarkan `BCLM` apa adanya.
+- Opsi `--simulate` memakai `SimulatedSmc`. Pindahkan kelas itu dari proyek tes ke Core tanpa mengubah perilakunya.
+
+**Lulus bila:** tes lama hijau, ditambah tes: 3 error berturut-turut -> `Error` lalu pulih; konflik; settings rusak; `FullOnce` kembali ke Protect dan tersimpan. `dotnet run -- --simulate` berjalan 2 menit tanpa exception.
+
+### T3 [AGENT] Named pipe
+Pipe `BatteryGuard`, satu baris JSON per permintaan dan jawaban, maksimal 4 KB, timeout 5 detik.
+ACL: LocalSystem kontrol penuh, Authenticated Users baca/tulis, **SID Network ditolak**.
+
+| Permintaan | Efek |
+|---|---|
+| `{"cmd":"status"}` | tidak mengubah apa pun |
+| `{"cmd":"set","stopAt":65,"resumeAt":55}` | ubah batas |
+| `{"cmd":"heat","enabled":true,"pauseC":40,"resumeC":37}` | ubah proteksi panas |
+| `{"cmd":"mode","mode":"protect"}` | `protect`, `fullOnce`, atau `off` |
+
+Jawaban sukses:
+```json
+{"ok":true,"state":"Holding","soc":61,"limit":55,"currentMa":-20,"tempC":33.5,"cycles":312,"health":91,"stopAt":65,"resumeAt":55,"heat":true,"mode":"protect","error":null}
+```
+Jawaban gagal: `{"ok":false,"error":"pesan"}`. Setiap perubahan divalidasi dengan `GuardSettings.Validate()`, disimpan, `ChargePolicy.Reset()`, lalu tick segera.
+
+**Lulus bila:** ada tes untuk tiap perintah, JSON rusak, perintah tak dikenal, nilai di luar rentang (settings tidak berubah), dan pesan lebih dari 4 KB.
+
+### T4 [AGENT] CLI untuk manusia dan AI agent
+```
+batteryguard status [--json]
+batteryguard set --stop 65 --resume 55
+batteryguard heat on|off
+batteryguard mode protect|full-once|off
+```
+Exit code: 0 sukses, 1 ditolak service, 2 argumen salah, 3 service tidak berjalan. CLI hanya berbicara lewat pipe dan tidak menyentuh SMC.
+
+**Lulus bila:** keempat exit code teruji dan `status --json` menghasilkan JSON valid terhadap service `--simulate`.
+
+---
+
+## 8. Fase 2: UI
+
+Desain acuan: `docs/ui/*.png`. Angka persis ada di `docs/ui/Main.dc.html`; file itu hanya acuan, **jangan** ditanam sebagai halaman web.
+
+### Token desain
+
+| Nama | Nilai | Dipakai untuk |
+|---|---|---|
+| Ground | `#EDF1F4` | latar jendela |
+| Bar | `#DDE4EA` | area tab |
+| Ink | `#15232F` | teks utama, penanda batas |
+| InkSoft | `#43535F` | teks pendukung |
+| Line | `#C3CDD5` | garis pemisah |
+| Charge | `#1B5E9E` | isi baterai, tombol utama, tab aktif |
+| Band | `#F2B632`, alpha 34% | rentang mulai-berhenti |
+| Heat | `#B84A0A` | isi baterai saat dijeda karena panas |
+| Idle | `#6B7A87` | perlindungan mati atau galat |
+
+Font Segoe UI (bawaan Windows 10); di Windows 11 boleh Segoe UI Variable. Judul status 28 px semibold, isi 14 px, angka kecil 18 px semibold. Ukuran dalam piksel pada skala 100%; pakai `PerMonitorV2` dan kalikan dengan `DeviceDpi / 96`.
+
+### T5 [AGENT] Tray dan jendela utama
+`BatteryGuard.Tray` (WinForms, `net10.0-windows`), satu instance, tanpa hak admin. Status diambil tiap 5 detik saat jendela terbuka, 30 detik saat tertutup.
+
+| File | Isi |
+|---|---|
+| `Program.cs` | satu instance, `ApplicationContext`, mode DPI |
+| `PipeClient.cs` | semua komunikasi pipe, async |
+| `TrayIcon.cs` | ikon angka 16-32 px, menu |
+| `MainForm.cs` | jendela tetap 440 x 660, tab Sekarang dan Riwayat |
+| `BatteryGauge.cs` | kontrol gambar sendiri: baterai, rentang, dua penanda |
+| `StatusText.cs` | fungsi murni: status menjadi judul, keterangan, warna |
+| `Theme.cs` | token di atas |
+
+Urutan jendela dari atas: judul status, keterangan, gambar baterai, dua slider, sakelar panas, tiga angka (suhu, kesehatan, siklus), dua tombol.
+
+| Status | Judul | Keterangan | Warna |
+|---|---|---|---|
+| Holding | Baterai ditahan di 61% | Laptop memakai listrik dari charger. Pengisian mulai lagi kalau baterai turun ke 55%. | Charge |
+| Charging | Mengisi sampai 65% | Setelah itu pengisian berhenti sampai baterai turun ke 55%. | Charge |
+| HeatPause | Pengisian dijeda karena panas | Baterai 41,2°C. Pengisian lanjut setelah turun ke 37°C. | Heat |
+| FullOnce | Mengisi penuh sekali | Setelah 100%, batas 65% berlaku lagi dengan sendirinya. | Charge |
+| Off | Perlindungan mati | Baterai akan diisi sampai 100% selama charger terpasang. | Idle |
+| Charger dilepas | Memakai baterai, 61% | Batas 65% berlaku lagi saat charger dipasang. | Charge |
+| Driver sibuk | Belum bisa mengatur pengisian | Aplikasi kontrol kipas sedang memakai SMC. Tutup aplikasi itu, lalu sambungkan lagi. | Idle |
+| Driver tidak ada | Driver SMC belum terpasang | Ikuti langkah pemasangan driver di panduan, lalu sambungkan lagi. | Idle |
+| Service mati | Layanan BatteryGuard berhenti | Jalankan lagi layanannya untuk mengatur pengisian. | Idle |
+| Conflict | Ada aplikasi lain yang mengubah batas | Tutup aplikasi itu, lalu atur ulang batas Anda. | Idle |
+
+"Charger dilepas" diambil dari `SystemInformation.PowerStatus`, bukan dari service, dan hanya mengganti teks saat statusnya Holding, Charging, atau FullOnce.
+
+- Slider "Mulai mengisi di" 50-95, "Berhenti di" 55-100. Jarak minimal 5; slider lain ikut bergeser bila perlu. Gambar baterai berubah langsung saat digeser, perintah dikirim saat dilepas.
+- Tombol utama: "Isi penuh sekali", "Batalkan isi penuh", atau "Sambungkan lagi". Tombol kedua: "Matikan perlindungan" atau "Nyalakan perlindungan".
+- Menu tray: Buka BatteryGuard, Isi penuh sekali, Matikan perlindungan, Tutup ikon tray. Menutup ikon tidak mematikan service.
+- Semua kontrol bisa dipakai lewat keyboard dan punya `AccessibleName`.
+
+**Lulus bila:** tiap baris tabel status punya tes untuk `StatusText`; semua status bisa ditampilkan dari `--simulate`; tampilan utuh pada skala 100% dan 200%; UI tetap bisa diklik saat service dihentikan; angka CPU, memori, dan waktu buka dilaporkan terhadap anggaran.
+
+### T6 [AGENT] Tab Riwayat
+Dua grafik terpisah dari file CSV, digambar dengan GDI+ tanpa paket tambahan: isi baterai (rentang diarsir) dan suhu (garis putus-putus di batas panas). Pilihan 24 jam dan 7 hari. File dibaca di background. Celah data digambar sebagai garis terputus, bukan disambung.
+
+**Lulus bila:** 7 hari data (sekitar 10.000 baris) tampil di bawah 1 detik tanpa membekukan UI; file kosong menampilkan "Belum ada riwayat. Grafik muncul setelah beberapa menit."; baris rusak dilewati.
+
+---
+
+## 9. Fase 3: pemasangan dan uji akhir
+
+### T7 [AGENT] Skrip pasang dan lepas
+- `install.ps1` (admin): cek `sc.exe query AppleSMC`; bila tidak ada, tampilkan petunjuk T1 dan berhenti. Salin ke `%ProgramFiles%\BatteryGuard`, buat service otomatis (delayed start) dengan restart saat gagal, autostart tray untuk pengguna.
+- Hak tulis `%ProgramData%\BatteryGuard` hanya untuk SYSTEM dan Administrators; Users hanya baca.
+- `uninstall.ps1`: kirim `mode off`, pastikan `BCLM` = 100, lalu hapus service dan file. Tanyakan sebelum menghapus riwayat. **Jangan menghapus driver AppleSMC.**
+- Jangan menyertakan file driver di dalam repo atau paket.
+
+**Lulus bila:** pasang, lepas, lalu pasang lagi berjalan tanpa error, dan semua baris anggaran performa diukur pada versi terpasang.
+
+### T8 [MANUSIA] Uji 7 hari
+
+| # | Uji | Lulus bila |
+|---|---|---|
+| U1 | Pemakaian normal 3 hari dengan charger | Persen tetap di sekitar 55-65 |
+| U2 | Restart 3 kali, sleep 5 kali | Status kembali benar dalam 1 menit |
+| U3 | Hentikan service lewat Task Manager | Service hidup lagi; batas tidak hilang |
+| U4 | Isi penuh sekali | Sampai 100%, lalu status menjadi Holding |
+| U5 | Cabut charger, pakai sampai di bawah 55, colok lagi | Mengisi sampai 65 lalu berhenti |
+| U6 | Turunkan batas panas ke 30°C sementara | Status HeatPause muncul; kembalikan ke 40 |
+| U7 | Cek riwayat CSV | Tidak ada tulis-ulang BCLM yang berulang cepat |
+
+---
+
+## 10. Risiko
+
+| Risiko | Penanganan |
+|---|---|
+| `BCLM` tidak bisa ditulis dari Windows di model ini | Fase 0 menemukannya sebelum banyak biaya keluar |
+| Driver diblokir pembaruan Windows | Status error yang jelas. Alternatif: modul PawnIO `AppleT2Smc` bila kelak mendukung `BCLM` |
+| Salah menulis SMC | Hanya satu fungsi yang boleh menulis, satu kunci, rentang 50-100, selalu dibaca ulang |
+| Aplikasi SMC lain berebut driver | Retry 2 detik, lalu status sibuk atau konflik |
+| Baterai lama sudah menggembung atau rusak | Software tidak bisa memperbaiki. Hentikan pemakaian dan bawa ke servis |
+
+---
+
+## 11. Prompt untuk eksekutor
+
+```
+Baca PLAN.md dan PROGRESS.md sampai selesai. Patuhi bagian 4 tanpa pengecualian.
+Kerjakan hanya tugas T0. Jalankan setiap perintah di "Lulus bila" dan
+tunjukkan outputnya. Bila tugas ini bertanda [MANUSIA], berhenti dan
+beri saya langkahnya. Jangan mulai tugas berikutnya.
+```
+Ganti `T0` untuk tiap sesi. Setelah T1, tempel output `smcprobe` dan hasil G1-G7 ke sesi T2.
+
+---
+
+## 12. Rujukan
+
+- OpenBootCamp (MIT), akses driver dan `BCLM` di Windows: https://github.com/jorgechavezxyz/OpenBootCamp
+- Catatan teknis SMC pada Mac T2: https://github.com/jorgechavezxyz/t2-mac-research
+- Uji `BCLM` di MacBookPro16,1 (Linux): https://github.com/t2linux/linux-t2-patches/pull/69
+- RPMac, akses SMC di MacBookPro16,1 dari Windows: https://github.com/golirt1/RPMAC
+- Perilaku batas pengisian di MacBook Intel: https://apphousekitchen.com/aldentes-behavior-on-intel-macbooks/
+- Masa dukungan .NET: https://dotnet.microsoft.com/platform/support/policy
