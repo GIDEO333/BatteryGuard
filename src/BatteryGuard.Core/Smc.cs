@@ -45,8 +45,11 @@ public sealed class SmcBattery(ISmcTransport smc)
     {
         int soc = U16("BRSC");
         if (soc > 100) throw new SmcException($"BRSC out of range: {soc}.");
-        return new BatteryReading(soc, (short)U16("B0AC"), Temperature(), Try("B0CT"), Try("B0FC"), Try("B0DC"));
+        return new BatteryReading(soc, (short)U16("B0AC"), Temperature(), Try("B0CT"), Try("B0FC"), Swap(Try("B0DC")));
     }
+
+    // B0DC is the one exception: little-endian (measured on MacBookPro16,1: 5622 = 8790 mAh).
+    private static int? Swap(int? v) => v is null ? null : ((v & 0xFF) << 8) | (v >> 8);
 
     // Battery values on Intel Macs are big-endian.
     private int U16(string key)

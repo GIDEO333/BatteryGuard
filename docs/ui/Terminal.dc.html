@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BatteryGuard terminal style</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+body{margin:0}
+input::placeholder{color:#AEB6BD;opacity:1}
+</style>
+</helmet>
+<div style="position: relative; width: 800px; height: 720px; overflow: hidden; background: #2C5A74; color: #EDEFF1; font-family: 'JetBrains Mono','Cascadia Mono',Consolas,monospace; font-size: 14px; line-height: 22px">
+  <svg width="800" height="720" viewBox="0 0 800 720" aria-hidden="true" style="position: absolute; inset: 0">
+    <circle cx="590" cy="150" r="96" fill="#F2C98A"></circle>
+    <path d="M0 330L170 190L330 340L520 210L800 400V720H0Z" fill="#3F7F8C"></path>
+    <path d="M0 470L220 340L430 480L640 360L800 450V720H0Z" fill="#B8604B"></path>
+    <path d="M0 600L260 500L520 610L800 520V720H0Z" fill="#1D3344"></path>
+  </svg>
+
+  <div style="position: absolute; left: 80px; top: 65px; width: 640px; height: 590px; box-sizing: border-box; display: flex; flex-direction: column; background: rgba(11, 14, 18, {{ alpha }}); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.22); border-radius: 8px; overflow: hidden">
+    <div style="flex: none; display: flex; align-items: center; height: 44px; padding: 0 8px 0 24px; border-bottom: 1px solid rgba(255,255,255,0.14)">
+      <span style="font-weight: 700">batteryguard</span>
+      <div style="display: flex; margin-left: 24px">
+        <button onClick="{{ showNow }}" aria-pressed="{{ isNow }}" style="height: 44px; padding: 0 12px; border: 0; background: {{ nowBg }}; color: {{ nowInk }}; font: inherit; cursor: pointer">now</button>
+        <button onClick="{{ showHistory }}" aria-pressed="{{ isHistory }}" style="height: 44px; padding: 0 12px; border: 0; background: {{ historyBg }}; color: {{ historyInk }}; font: inherit; cursor: pointer">history</button>
+      </div>
+      <button aria-label="Close window" style="margin-left: auto; width: 44px; height: 44px; border: 0; background: transparent; color: #EDEFF1; font: inherit; cursor: pointer">×</button>
+    </div>
+
+    <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 22px 24px 0; box-sizing: border-box">
+      <sc-if value="{{ isNow }}" hint-placeholder-val="{{ true }}">
+        <div aria-live="polite" style="min-height: 80px">
+          <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 700; color: {{ stateColor }}">{{ headline }}</h1>
+          <p style="margin: 2px 0 0; color: #C3C9CF">{{ detail }}</p>
+        </div>
+        <svg width="590" height="86" viewBox="0 0 590 86" role="img" aria-label="{{ gaugeLabel }}" style="display: block; flex: none; margin-top: 12px">
+          <path d="{{ cellsEmpty }}" fill="#FFFFFF" fill-opacity="0.16"></path>
+          <path d="{{ cellsBand }}" fill="#F3B75E" fill-opacity="0.62"></path>
+          <path d="{{ cellsFull }}" fill="{{ stateColor }}"></path>
+          <path d="{{ bandLine }}" fill="#F3B75E"></path>
+          <text x="{{ resumeX }}" y="80" text-anchor="end" font-size="14" fill="#F3B75E">{{ resumeText }}</text>
+          <text x="{{ stopX }}" y="80" font-size="14" fill="#F3B75E">{{ stopText }}</text>
+        </svg>
+
+        <div style="display: flex; flex-direction: column; margin-top: 10px">
+          <sc-for list="{{ rows }}" as="row" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; height: 44px; padding-left: 12px; margin: 0 -12px; background: {{ row.bg }}">
+              <button onClick="{{ row.pick }}" aria-pressed="{{ row.on }}" style="flex: 1; height: 44px; padding: 0; border: 0; background: transparent; color: #EDEFF1; font: inherit; text-align: left; cursor: pointer">{{ row.label }}</button>
+              <button onClick="{{ row.less }}" disabled="{{ locked }}" aria-label="{{ row.lessLabel }}" style="width: 44px; height: 44px; border: 0; background: transparent; color: #C3C9CF; font: inherit; cursor: pointer">‹</button>
+              <span style="width: 60px; text-align: center; font-weight: 700">{{ row.value }}</span>
+              <button onClick="{{ row.more }}" disabled="{{ locked }}" aria-label="{{ row.moreLabel }}" style="width: 44px; height: 44px; border: 0; background: transparent; color: #C3C9CF; font: inherit; cursor: pointer">›</button>
+            </div>
+          </sc-for>
+        </div>
+        <p style="margin: 10px 0 0; display: flex; gap: 32px; color: #C3C9CF"><span>temp <b style="color: {{ tempColor }}">{{ tempText }}</b></span><span>health <b style="color: #EDEFF1">{{ healthText }}</b></span><span>cycles <b style="color: #EDEFF1">{{ cycleText }}</b></span></p>
+      </sc-if>
+
+      <sc-if value="{{ isHistory }}" hint-placeholder-val="{{ false }}">
+        <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 700">At 55–65% all day</h1>
+        <p style="margin: 18px 0 6px; color: #C3C9CF">battery level, last 24 hours</p>
+        <svg width="590" height="140" viewBox="0 0 590 140" role="img" aria-label="Battery level moving between 55 and 65 percent" style="display: block; flex: none">
+          <rect x="44" y="35" width="546" height="35" fill="#F3B75E" fill-opacity="0.26"></rect>
+          <path d="{{ socBars }}" fill="#8FD6BD"></path>
+          <g font-size="14" fill="#F3B75E"><text x="0" y="40">65%</text><text x="0" y="75">55%</text></g>
+        </svg>
+        <p style="margin: 18px 0 6px; color: #C3C9CF">battery temperature</p>
+        <svg width="590" height="96" viewBox="0 0 590 96" role="img" aria-label="Battery temperature staying below 40 degrees" style="display: block; flex: none">
+          <rect x="44" y="12" width="546" height="1.5" fill="#FF9068"></rect>
+          <path d="{{ tempBars }}" fill="#C3C9CF"></path>
+          <text x="0" y="18" font-size="14" fill="#FF9068">40°C</text>
+        </svg>
+        <p style="margin: 8px 0 0 44px; display: flex; justify-content: space-between; color: #C3C9CF"><span>24 hours ago</span><span>now</span></p>
+      </sc-if>
+
+      <div style="margin-top: auto; padding-bottom: 14px">
+        <p aria-live="polite" style="margin: 0 0 4px; min-height: 22px; color: #C3C9CF">{{ reply }}</p>
+        <label style="display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px; background: rgba(255,255,255,0.09); border-radius: 4px">
+          <span aria-hidden="true" style="color: {{ stateColor }}; font-weight: 700">&gt;</span>
+          <input aria-label="Command" value="{{ cmd }}" onChange="{{ typeCmd }}" onKeyDown="{{ runCmd }}" placeholder="limit 55 65" style="flex: 1; min-width: 0; height: 44px; border: 0; outline-color: #F3B75E; background: transparent; color: #EDEFF1; font: inherit">
+        </label>
+      </div>
+    </div>
+
+    <div style="flex: none; display: flex; height: 44px; padding: 0 12px; border-top: 1px solid rgba(255,255,255,0.14)">
+      <sc-for list="{{ actions }}" as="act" hint-placeholder-count="3">
+        <button onClick="{{ act.run }}" style="height: 44px; padding: 0 12px; border: 0; background: transparent; color: #C3C9CF; font: inherit; cursor: pointer"><b style="color: #EDEFF1">{{ act.key }}</b> {{ act.label }}</button>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["hold","heat","error","history"],"default":"hold"},"alpha":{"editor":"range","min":0.6,"max":1,"step":0.02,"default":0.8},"$preview":{"width":800,"height":720}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tab: null, stop: 65, resume: 55, heat: true, mode: 'protect', fixed: false, row: 1, cmd: '', reply: '' };
+  }
+  cells(from, to) {
+    let d = '';
+    for (let i = from; i < to; i++) d += 'M' + (i * 5.9).toFixed(1) + ' 0h4.3v60h-4.3z';
+    return d || 'M0 0';
+  }
+  bars(kind) {
+    let d = '';
+    for (let i = 0; i < 78; i++) {
+      const p = (i / 77 * 1.35 + 0.18) % 1, up = p > 0.86;
+      const soc = up ? 55 + (p - 0.86) / 0.14 * 10 : 65 - p / 0.86 * 10;
+      const t = 31.5 + 1.4 * Math.sin(i / 5) + (up ? 3.2 : 0);
+      const y = kind === 'soc' ? 35 + (65 - soc) * 3.5 : 12 + (40 - t) * 4.2, bottom = kind === 'soc' ? 140 : 96;
+      d += 'M' + (44 + i * 7) + ' ' + y.toFixed(1) + 'h5V' + bottom + 'h-5z';
+    }
+    return d;
+  }
+  limits(resume, stop, reply) {
+    this.setState({ resume, stop, mode: 'protect', reply: reply ?? '' });
+  }
+  exec(text) {
+    const s = this.state, w = text.trim().toLowerCase().split(/\s+/);
+    if (w[0] === 'limit') {
+      const a = Number(w[1]), b = Number(w[2]);
+      if (a >= 50 && b <= 100 && b - a >= 5) this.limits(a, b, 'Limits set to ' + a + '–' + b + '%.');
+      else this.setState({ reply: 'Use 50–100, at least 5 apart. Example: limit 55 65' });
+    } else if (w[0] === 'full') this.setState({ mode: 'full', tab: 'now', reply: '' });
+    else if (w[0] === 'off') this.setState({ mode: 'off', tab: 'now', reply: '' });
+    else if (w[0] === 'on') this.setState({ mode: 'protect', tab: 'now', reply: '' });
+    else if (w[0] === 'history') this.setState({ tab: 'history', reply: '' });
+    else if (w[0] === 'heat' && (w[1] === 'on' || w[1] === 'off')) this.setState({ heat: w[1] === 'on', reply: 'Heat pause is ' + w[1] + '.' });
+    else if (w[0]) this.setState({ reply: 'Commands: limit, heat, full, off, on, history' });
+  }
+  renderVals() {
+    const s = this.state, start = this.props.start ?? 'hold';
+    const error = start === 'error' && !s.fixed, soc = start === 'heat' ? 58 : 61, temp = start === 'heat' ? 41.2 : 33.5;
+    const history = (s.tab ?? (start === 'history' ? 'history' : 'now')) === 'history';
+    const pct = (v) => v + '%', hot = s.heat && temp >= 40;
+    let headline, detail, color = '#8FD6BD';
+    if (error) { headline = 'Charging control unavailable'; detail = 'A fan control app is using the SMC. Close it, then reconnect.'; color = '#AEB6BD'; }
+    else if (s.mode === 'off') { headline = 'Protection is off'; detail = 'The battery will charge to 100% while plugged in.'; color = '#AEB6BD'; }
+    else if (hot) { headline = 'Charging paused: too hot'; detail = 'Battery is 41.2°C. Charging resumes at 37°C.'; color = '#FF9068'; }
+    else if (s.mode === 'full') { headline = 'Charging to 100% once'; detail = 'The ' + pct(s.stop) + ' limit returns automatically afterwards.'; }
+    else if (soc <= s.resume) { headline = 'Charging to ' + pct(s.stop); detail = 'Charging then stops until the battery drops to ' + pct(s.resume) + '.'; }
+    else { headline = 'Holding at ' + pct(soc); detail = 'Running on charger power. Charging resumes at ' + pct(s.resume) + '.'; }
+    const guarded = !error && s.mode === 'protect';
+    const setR = (v) => { const r = Math.min(95, Math.max(50, v)); this.limits(r, Math.max(s.stop, r + 5)); };
+    const setS = (v) => { const t = Math.min(100, Math.max(55, v)); this.limits(Math.min(s.resume, t - 5), t); };
+    const flip = () => this.setState({ heat: !s.heat });
+    const rows = [
+      { label: 'start charging at', value: pct(s.resume), less: () => setR(s.resume - 1), more: () => setR(s.resume + 1), lessLabel: 'Lower start level', moreLabel: 'Raise start level' },
+      { label: 'stop charging at', value: pct(s.stop), less: () => setS(s.stop - 1), more: () => setS(s.stop + 1), lessLabel: 'Lower stop level', moreLabel: 'Raise stop level' },
+      { label: 'pause when battery hits 40°C', value: s.heat ? 'on' : 'off', less: flip, more: flip, lessLabel: 'Toggle heat pause', moreLabel: 'Toggle heat pause' }
+    ].map((r, i) => ({ ...r, on: s.row === i, bg: s.row === i ? 'rgba(255,255,255,0.1)' : 'transparent', pick: () => this.setState({ row: i }) }));
+    const go = (mode) => () => this.setState({ mode, tab: 'now', reply: '' });
+    const none = 'transparent', sel = 'rgba(255,255,255,0.14)';
+    return {
+      alpha: this.props.alpha ?? 0.8, headline, detail, stateColor: color, rows, locked: error,
+      gaugeLabel: 'Battery ' + pct(soc) + ', range ' + pct(s.resume) + ' to ' + pct(s.stop),
+      cellsFull: this.cells(0, soc), cellsBand: guarded ? this.cells(Math.max(soc, s.resume), Math.max(soc, s.stop)) : 'M0 0',
+      cellsEmpty: guarded ? this.cells(soc, Math.max(soc, s.resume)) + this.cells(Math.max(soc, s.stop), 100) : this.cells(soc, 100),
+      bandLine: guarded ? 'M' + (s.resume * 5.9) + ' 64h' + ((s.stop - s.resume) * 5.9 - 1.6) + 'v4h-' + ((s.stop - s.resume) * 5.9 - 1.6) + 'z' : 'M0 0',
+      resumeX: Math.max(30, s.resume * 5.9 - 6), stopX: Math.min(552, s.stop * 5.9 + 6), resumeText: guarded ? pct(s.resume) : '', stopText: guarded ? pct(s.stop) : '',
+      tempText: error ? '–' : String(temp) + '°C', tempColor: hot && !error ? '#FF9068' : '#EDEFF1',
+      healthText: error ? '–' : '84%', cycleText: error ? '–' : '312',
+      isNow: !history, isHistory: history, nowBg: history ? none : sel, historyBg: history ? sel : none,
+      nowInk: history ? '#C3C9CF' : '#EDEFF1', historyInk: history ? '#EDEFF1' : '#C3C9CF',
+      showNow: () => this.setState({ tab: 'now' }), showHistory: () => this.setState({ tab: 'history' }),
+      socBars: this.bars('soc'), tempBars: this.bars('temp'),
+      cmd: s.cmd, reply: s.reply, typeCmd: (e) => this.setState({ cmd: e.target.value }),
+      runCmd: (e) => { if (e.key === 'Enter') { this.exec(s.cmd); this.setState({ cmd: '' }); } },
+      actions: error ? [{ key: 'F5', label: 'reconnect', run: () => this.setState({ fixed: true }) }] : [
+        s.mode === 'full' ? { key: 'F2', label: 'cancel full charge', run: go('protect') } : { key: 'F2', label: 'charge to 100% once', run: go('full') },
+        s.mode === 'off' ? { key: 'F3', label: 'turn protection on', run: go('protect') } : { key: 'F3', label: 'turn protection off', run: go('off') }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

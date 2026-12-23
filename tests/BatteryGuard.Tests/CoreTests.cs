@@ -24,7 +24,7 @@ public sealed class SimulatedSmc : ISmcTransport
         "TB0T" => U16((int)(TempC * 256)),
         "B0CT" => U16(312),
         "B0FC" => U16(8000),
-        "B0DC" => U16(8790),
+        "B0DC" => [0x56, 0x22],   // 8790, little-endian on real hardware
         _ => throw new SmcException("no key " + key, 0x84),
     };
 
