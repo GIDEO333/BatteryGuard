@@ -31,8 +31,8 @@ Hanya kotak "Driver AppleSMC" dan "SMC" yang khusus MacBook. Kodenya dikurung di
 | `BCLM` membatasi pengisian di MacBookPro16,1 | Terbukti di Linux |
 | SMC bisa diakses dari Windows di MacBookPro16,1 | Terbukti untuk kipas dan sensor |
 | Batas tetap berlaku saat Windows berjalan, tidur, atau mati | Menurut dokumentasi AlDente, ya; ada pengguna yang melaporkan gagal |
-| `BCLM` **ditulis dari Windows** di MacBookPro16,1 | **Belum terbukti. Diuji di Fase 0** |
-| Logika 55-65%, jeda panas, pembacaan data | Sudah ditulis, lolos 20 tes dengan SMC simulasi |
+| `BCLM` **ditulis dari Windows** di MacBookPro16,1 | **Terbukti di laptop ini, 23 Desember 2026** |
+| Logika 55-65%, jeda panas, pembacaan data | Sudah ditulis, lolos 31 tes dengan SMC simulasi |
 
 ### Hasil audit 23 Desember 2026
 
@@ -49,7 +49,17 @@ Hanya kotak "Driver AppleSMC" dan "SMC" yang khusus MacBook. Kodenya dikurung di
 | Komponen Boot Camp | Berjalan normal | Biarkan. Jangan dihentikan atau dihapus |
 | Beban awal | CPU 12,26%, RAM 17 GB, termasuk agent | Hanya konteks; anggaran performa diukur per proses |
 
-**G1 lulus:** `BCLM` 100, `BRSC` selisih 1% dari Windows, suhu 33,4°C.
+### Hasil Fase 0: lulus
+
+| Uji | Hasil |
+|---|---|
+| G1 baca | Lulus. `BRSC` selisih 1% dari Windows |
+| G2 tulis | Lulus |
+| G3 berhenti mengisi | Lulus. Berhenti tepat di 78%, arus rata-rata -6 mA |
+| G4 di atas batas | Ditahan, rata-rata -10,5 mA. Sailing 55-65 aman dipakai |
+| G5 restart | Lulus. Sempat -550 mA sesaat setelah boot, lalu normal |
+| G6 sleep S3 | Lulus. Driver tetap RUNNING. Hibernate belum diuji |
+| G7 mati semalaman | Dipindah ke T8 |
 
 **Fase 0 menentukan proyek lanjut atau berhenti. Jangan membuat UI sebelum Fase 0 lolos.**
 
@@ -127,7 +137,7 @@ Bila aplikasi crash, `BCLM` tertinggal di nilai terakhir. Pada mode Protect nila
 2. Tugas bertanda **[MANUSIA]** dilakukan pemilik di laptopnya. Jangan mengarang hasilnya. Berhenti dan minta hasilnya.
 3. SMC hanya boleh ditulis lewat `SmcBattery.EnsureLimit`. **Hanya kunci `BCLM`, hanya 50-100.** Jangan pernah menulis kunci lain, termasuk untuk mencoba-coba.
 4. Jangan mematikan Memory Integrity, Secure Boot, blocklist driver, atau antivirus. Jangan memakai test signing.
-5. Jangan mengubah `ChargePolicy.cs`, `Smc.cs`, atau tes yang ada agar tes lulus. Bila tampak salah, berhenti dan jelaskan.
+5. Jangan mengubah `ChargePolicy.cs`, `Smc.cs`, `GuardEngine.cs`, `SettingsStore.cs`, `SimulatedSmc.cs`, atau tes yang ada agar tes lulus. Bila tampak salah, berhenti dan jelaskan.
 6. Jangan menambah paket NuGet selain yang disebut di tugas.
 7. Bila satu kriteria gagal 3 kali, berhenti dan laporkan perintah, output, dan dugaan sebab.
 8. File tes yang sudah ada **terkunci**. Agent boleh menambah tes baru, tetapi tidak boleh mengubah, melewati, atau menghapus tes lama.
@@ -149,7 +159,7 @@ BatteryGuard/
   src/BatteryGuard.Cli/       T4         batteryguard.exe
   src/BatteryGuard.Tray/      T5, T6     UI WinForms
   scripts/                    T7         install.ps1, uninstall.ps1
-  tests/BatteryGuard.Tests/   SUDAH ADA  20 kasus tes dan SimulatedSmc
+  tests/BatteryGuard.Tests/   SUDAH ADA  31 kasus tes
 ```
 
 ### Kunci SMC yang dibaca
@@ -231,19 +241,69 @@ Bila Windows menolak driver karena Memory Integrity atau blocklist: **berhenti d
 ## 7. Fase 1: MVP tanpa UI
 
 ### T2 [AGENT] Service
-Buat `BatteryGuard.Service` (Worker, `net10.0-windows`), paket `Microsoft.Extensions.Hosting.WindowsServices`, nama service `BatteryGuard`.
 
-- `SettingsStore`: `%ProgramData%\BatteryGuard\settings.json`. Tulis ke file sementara lalu ganti secara atomik. File rusak atau gagal `Validate()`: pakai default dan catat di log.
-- `GuardLoop.TickAsync()` setiap 30 detik: `ReadBattery` -> `ChargePolicy.Decide` -> `EnsureLimit`. Bila `FullOnceDone`, simpan `Mode = Protect`.
-- Terima `ISmcTransport` dan `TimeProvider` lewat konstruktor agar bisa diuji. Satu `SemaphoreSlim` melindungi tick dan perintah pipe.
-- Saat start: jalankan service driver `AppleSMC` bila berhenti (tunggu maksimal 5 detik).
-- Error SMC: jangan menulis apa pun, catat log, coba lagi di tick berikutnya. Setelah 3 kali berturut-turut, status menjadi `Error`. Service tidak boleh crash.
-- Bila `BCLM` diubah pihak lain lebih dari 3 kali dalam 10 menit, berhenti menulis dan beri status `Conflict` sampai pengguna mengubah pengaturan.
-- Riwayat: `%ProgramData%\BatteryGuard\history\yyyy-MM-dd.csv`, satu baris per menit (`waktu,soc,arus,suhu,bclm,status`), hapus yang lebih tua dari 90 hari.
-- Saat berhenti: biarkan `BCLM` apa adanya.
-- Opsi `--simulate` memakai `SimulatedSmc`. Pindahkan kelas itu dari proyek tes ke Core tanpa mengubah perilakunya.
+Logikanya **sudah jadi dan teruji**: `GuardEngine`, `SettingsStore`, `ChargePolicy`, `SmcBattery`, `SimulatedSmc` di Core. Jangan mengubahnya. Tugas ini hanya membungkusnya menjadi service Windows.
 
-**Lulus bila:** tes lama hijau, ditambah tes: 3 error berturut-turut -> `Error` lalu pulih; konflik; settings rusak; `FullOnce` kembali ke Protect dan tersimpan. `dotnet run -- --simulate` berjalan 2 menit tanpa exception.
+**File yang boleh dibuat**
+
+| File | Isi |
+|---|---|
+| `src/BatteryGuard.Core/HistoryLog.cs` | catatan CSV per menit |
+| `src/BatteryGuard.Core/FileLog.cs` | log teks |
+| `src/BatteryGuard.Service/BatteryGuard.Service.csproj` | SDK `Microsoft.NET.Sdk.Worker`, `net10.0-windows`, `AssemblyName` = `BatteryGuard.Service` |
+| `src/BatteryGuard.Service/Program.cs` | argumen, host, dependency |
+| `src/BatteryGuard.Service/GuardWorker.cs` | loop |
+| `src/BatteryGuard.Service/DriverStarter.cs` | menyalakan driver |
+| `tests/BatteryGuard.Tests/LogTests.cs` | tes `HistoryLog` dan `FileLog` |
+
+File lama yang boleh diubah: `BatteryGuard.slnx` (mendaftarkan proyek) dan `PROGRESS.md`. Paket baru yang boleh: `Microsoft.Extensions.Hosting.WindowsServices` versi 10.x.
+
+**Kontrak**
+
+```csharp
+// Core. Tidak pernah melempar exception karena disk; gagal = false.
+public sealed class HistoryLog(string directory, TimeProvider time)
+{
+    public bool Append(EngineStatus status);   // paling banyak 1 baris per menit; lewati bila Battery null
+}
+public sealed class FileLog(string path, TimeProvider time)
+{
+    public void Write(string message);         // thread-safe
+}
+// Service
+public static class DriverStarter
+{
+    // null = RUNNING. Selain itu pesan bahasa Inggris untuk log.
+    public static string? EnsureRunning(TimeSpan timeout);
+}
+```
+
+- `HistoryLog`: file `yyyy-MM-dd.csv` menurut waktu lokal, header `time,soc,currentMa,tempC,limit,state`. Angka memakai `InvariantCulture`, suhu 1 desimal, suhu kosong bila null. Saat hari berganti, hapus file CSV bernama tanggal yang lebih tua dari 90 hari; jangan menyentuh file lain.
+- `FileLog`: baris `yyyy-MM-dd HH:mm:ss message`. Di atas 1 MB, ganti nama menjadi `.old` (timpa yang lama), lalu mulai file baru.
+- `DriverStarter`: `ServiceController("AppleSMC")`. Tidak terpasang -> `SMC driver not installed.`; gagal menyala -> pesan berisi penyebabnya. Driver ini `DEMAND_START`, jadi wajib dinyalakan setelah restart.
+- `GuardWorker`: panggil `DriverStarter`, lalu `Tick()` segera, kemudian tiap 30 detik dengan `PeriodicTimer`. Setelah tiap tick, `HistoryLog.Append`. Bila `Health` = `Error`, panggil lagi `DriverStarter` paling sering sekali per menit. Bila jeda antar tick lebih dari 90 detik, catat `Resumed after sleep.` Exception tak terduga dicatat dan loop tetap jalan. Saat berhenti, **jangan** mengubah `BCLM`.
+- Folder data: `%ProgramData%\BatteryGuard` berisi `settings.json`, `batteryguard.log`, dan `history\`. Bisa diganti dengan `--data <folder>`.
+- `--simulate`: memakai `SimulatedSmc` (Soc awal 60), tidak menyentuh driver, tick tiap 1 detik, dan `Step()` setelah tiap tick. Folder data default menjadi `%TEMP%\BatteryGuard-sim`.
+- Nama service `BatteryGuard`. Semua pesan bahasa Inggris.
+
+**Larangan khusus:** jangan menjalankan service tanpa `--simulate`, jangan mendaftarkannya ke Windows (itu T7), dan jangan membuat pipe (itu T3).
+
+**Tes wajib di `LogTests.cs`**
+1. Dua `Append` dalam menit yang sama menghasilkan satu baris; menit berikutnya dua baris.
+2. Header hanya ditulis sekali.
+3. Format angka benar saat `CultureInfo.CurrentCulture` = `id-ID`.
+4. File 91 hari dihapus, file 89 hari dan `notes.txt` tetap ada.
+5. Folder yang tidak bisa ditulis mengembalikan `false` tanpa exception.
+6. `FileLog` berputar setelah 1 MB dan hanya menyisakan satu `.old`.
+
+**Lulus bila**
+1. `dotnet build` tanpa error dan tanpa warning.
+2. `dotnet test`: 31 tes lama ditambah tes baru, semuanya hijau.
+3. `dotnet run --project src/BatteryGuard.Service -- --simulate` berjalan 2 menit. Log tidak berisi exception dan menunjukkan batas berganti dari 55 ke 65 atau sebaliknya. Tampilkan isi log dan 3 baris CSV.
+4. Ukur proses hasil publish Release dengan `--simulate` selama 2 menit: rata-rata CPU dan Private Working Set. Laporkan terhadap anggaran; simulasi 30 kali lebih sering tick, jadi angkanya bukan nilai akhir.
+5. `git diff --stat` terhadap commit sebelum T2 hanya memuat file di atas.
+
+**Berhenti dan tanyakan** bila kontrak bertentangan dengan kode Core, atau bila perlu paket lain.
 
 ### T3 [AGENT] Named pipe
 Pipe `BatteryGuard`, satu baris JSON per permintaan dan jawaban, maksimal 4 KB, timeout 5 detik.
@@ -260,7 +320,7 @@ Jawaban sukses:
 ```json
 {"ok":true,"state":"Holding","soc":61,"limit":55,"currentMa":-20,"tempC":33.5,"cycles":312,"health":91,"stopAt":65,"resumeAt":55,"heat":true,"mode":"protect","error":null}
 ```
-Jawaban gagal: `{"ok":false,"error":"message"}`. Setiap perubahan divalidasi dengan `GuardSettings.Validate()`, disimpan, `ChargePolicy.Reset()`, lalu tick segera.
+Jawaban gagal: `{"ok":false,"error":"message"}`. Setiap perubahan divalidasi dengan `GuardSettings.Validate()`, disimpan, lalu diterapkan lewat `GuardEngine.Update`, yang juga mengurus reset dan tick.
 
 **Lulus bila:** ada tes untuk tiap perintah, JSON rusak, perintah tak dikenal, nilai di luar rentang (settings tidak berubah), dan pesan lebih dari 4 KB.
 
@@ -378,6 +438,8 @@ Dua grafik batang terpisah dari file CSV, digambar dengan GDI+ tanpa paket tamba
 | U4 | Isi penuh sekali | Sampai 100%, lalu status menjadi Holding |
 | U5 | Cabut charger, pakai sampai di bawah 55, colok lagi | Mengisi sampai 65 lalu berhenti |
 | U6 | Turunkan batas panas ke 30°C sementara | Status HeatPause muncul; kembalikan ke 40 |
+| U8 | Biarkan turun dari 77% sambil dicolok | Tertahan di 55-65%, tidak naik di atas 65 |
+| U9 | Matikan semalaman dengan charger | Persen pagi tidak naik di atas batas |
 | U7 | Cek riwayat CSV | Tidak ada tulis-ulang BCLM yang berulang cepat |
 
 ---
