@@ -23,8 +23,10 @@ public sealed class MainForm : Form
     private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
     private readonly TrayApp _app;
+    private readonly string _historyFolder;
     private readonly string _positionPath;
     private readonly System.Windows.Forms.Timer _debounceTimer = new() { Interval = 400 };
+    private readonly System.Windows.Forms.Timer _historyTimer = new() { Interval = 60000 };
     private readonly System.Windows.Forms.Timer _repeatTimer = new() { Interval = 400 };
 
     private ScreenState _state;
@@ -46,13 +48,14 @@ public sealed class MainForm : Form
     private string? _hover;
     private bool _localDirty;
     private int _editGeneration;
+    private int _historyVersion;
     private string? _pressedId;
     private string? _repeatId;
 
     public MainForm(TrayApp app, string historyFolder)
     {
         _app = app;
-        _ = historyFolder; // history files are loaded in T6
+        _historyFolder = historyFolder;
         _positionPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BatteryGuard", "window.txt");
 
@@ -80,6 +83,7 @@ public sealed class MainForm : Form
 
         app.StatusChanged += OnAppStatus;
         _debounceTimer.Tick += OnDebounceTick;
+        _historyTimer.Tick += OnHistoryTick;
         _repeatTimer.Tick += OnRepeatTick;
     }
 
@@ -424,14 +428,42 @@ public sealed class MainForm : Form
         _history = true;
         _historyHours = hours;
         _bars = new HistoryBar[HistoryReader.Bars];
-        RefreshUi();
+        int version = ++_historyVersion;
+        _historyTimer.Stop();
+        _historyTimer.Start();
+        _ = LoadHistoryAsync(hours, version);
     }
 
     private void ExitHistory()
     {
         if (!_history) return;
         _history = false;
+        _historyTimer.Stop();
+        _historyVersion++;
         RefreshUi();
+    }
+
+    private async Task LoadHistoryAsync(int hours, int version)
+    {
+        HistoryBar[] bars;
+        try
+        {
+            bars = await Task.Run(() => HistoryReader.Read(_historyFolder, DateTime.Now, hours));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            bars = new HistoryBar[HistoryReader.Bars];
+        }
+        if (IsDisposed || version != _historyVersion || !_history || _historyHours != hours) return;
+        _bars = bars;
+        RefreshUi();
+    }
+
+    private void OnHistoryTick(object? sender, EventArgs e)
+    {
+        if (!_history) return;
+        int version = ++_historyVersion;
+        _ = LoadHistoryAsync(_historyHours, version);
     }
 
     private void RunF2()
@@ -830,7 +862,9 @@ public sealed class MainForm : Form
         SavePosition();
         _app.StatusChanged -= OnAppStatus;
         _debounceTimer.Stop();
+        _historyTimer.Stop();
         _repeatTimer.Stop();
+        _historyVersion++;
         _canvas?.Dispose();
         _canvas = null;
         _surface?.Dispose();
@@ -843,6 +877,7 @@ public sealed class MainForm : Form
         if (disposing)
         {
             _debounceTimer.Dispose();
+            _historyTimer.Dispose();
             _repeatTimer.Dispose();
             _canvas?.Dispose();
             _canvas = null;
