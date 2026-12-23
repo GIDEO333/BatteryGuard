@@ -4,6 +4,7 @@
     <Project Path="src/BatteryGuard.Probe/BatteryGuard.Probe.csproj" />
     <Project Path="src/BatteryGuard.Service/BatteryGuard.Service.csproj" />
     <Project Path="src/BatteryGuard.Cli/BatteryGuard.Cli.csproj" />
+    <Project Path="src/BatteryGuard.Tray/BatteryGuard.Tray.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BatteryGuard.Tests/BatteryGuard.Tests.csproj" />

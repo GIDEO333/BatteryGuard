@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>BatteryGuard</AssemblyName>
+    <RootNamespace>BatteryGuard.Tray</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BatteryGuard.Core\BatteryGuard.Core.csproj" />
+    <None Remove="Fonts\JetBrainsMono-Bold.ttf" />
+    <None Remove="Fonts\JetBrainsMono-Regular.ttf" />
+    <EmbeddedResource Include="Fonts\JetBrainsMono-Regular.ttf" LogicalName="BatteryGuard.Tray.Fonts.JetBrainsMono-Regular.ttf" />
+    <EmbeddedResource Include="Fonts\JetBrainsMono-Bold.ttf" LogicalName="BatteryGuard.Tray.Fonts.JetBrainsMono-Bold.ttf" />
+    <None Update="Fonts\OFL.txt" Link="OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
