@@ -4,8 +4,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>batteryguard</AssemblyName>
+    <AssemblyName>batteryguard-cli</AssemblyName>
     <RootNamespace>BatteryGuard.Cli</RootNamespace>
+    <ApplicationIcon>..\..\assets\BatteryGuard.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\BatteryGuard.Core\BatteryGuard.Core.csproj" />

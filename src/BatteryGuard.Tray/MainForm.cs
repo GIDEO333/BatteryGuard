@@ -69,6 +69,8 @@ public sealed class MainForm : Form
         MinimizeBox = false;
         AutoScaleMode = AutoScaleMode.None;
         Text = "BatteryGuard";
+        using (Icon? appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath))
+            if (appIcon is not null) Icon = (Icon)appIcon.Clone();
         BackColor = Theme.GroundSolid;
         KeyPreview = true;
         ClientSize = Screen.Size;
