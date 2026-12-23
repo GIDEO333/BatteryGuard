@@ -491,13 +491,18 @@ Batang tanpa data tidak digambar. Bila semuanya kosong: `No history yet. Charts 
 
 ## 9. Fase 3: pemasangan dan uji akhir
 
-### T7 [AGENT] Skrip pasang dan lepas
-- `install.ps1` (admin): cek `sc.exe query AppleSMC`; bila tidak ada, tampilkan petunjuk T1 dan berhenti. Salin ke `%ProgramFiles%\BatteryGuard`, buat service otomatis (delayed start) dengan restart saat gagal, autostart tray untuk pengguna.
-- Hak tulis `%ProgramData%\BatteryGuard` hanya untuk SYSTEM dan Administrators; Users hanya baca.
-- `uninstall.ps1`: kirim `mode off`, pastikan `BCLM` = 100, lalu hapus service dan file. Tanyakan sebelum menghapus riwayat. **Jangan menghapus driver AppleSMC.**
-- Jangan menyertakan file driver di dalam repo atau paket.
+### T7 [AGENT] Ikon, paket, dan pemasangan
 
-**Lulus bila:** pasang, lepas, lalu pasang lagi berjalan tanpa error, dan semua baris anggaran performa diukur pada versi terpasang.
+`scripts/install.ps1`, `scripts/uninstall.ps1`, dan `assets/BatteryGuard.ico` **sudah jadi**. Jangan mengubahnya; bila ada yang salah, berhenti dan laporkan.
+
+**Boleh diubah:** `*.csproj` Service, Cli, dan Tray; `MainForm.cs` hanya untuk ikon jendela; `.gitignore`; `PROGRESS.md`. **Boleh dibuat:** `scripts/build.ps1`.
+
+- `ApplicationIcon` = `..\..\assets\BatteryGuard.ico` dan `Version` = `1.0.0` di ketiganya.
+- `AssemblyName` CLI menjadi `batteryguard-cli`, karena `batteryguard.exe` dan `BatteryGuard.exe` bentrok di satu folder. Pengguna tetap mengetik `batteryguard` lewat `bin\batteryguard.cmd` yang dibuat installer.
+- `build.ps1`: `dotnet test`, kosongkan `publish/app`, publish Service, Tray, Cli, dan Probe ke `publish/app` (`-c Release -r win-x64 --self-contained false`), salin `uninstall.ps1`. Berhenti bila satu langkah gagal.
+- Installer menolak berjalan bila model, driver, tanda tangan driver, atau runtime tidak sesuai, dan baru menyatakan `DONE` setelah service terbukti mengendalikan baterai.
+
+**Lulus bila:** pasang, lepas, dan pasang lagi berakhir `DONE`; ACL `%ProgramData%\BatteryGuard` hanya memberi hak tulis ke SYSTEM dan Administrators; tray berjalan tanpa hak admin; setelah restart service dan tray hidup sendiri dan `BCLM` benar; semua baris anggaran performa diukur pada versi terpasang.
 
 ### T8 [MANUSIA] Uji 7 hari
 
