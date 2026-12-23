@@ -32,7 +32,7 @@ Hanya kotak "Driver AppleSMC" dan "SMC" yang khusus MacBook. Kodenya dikurung di
 | SMC bisa diakses dari Windows di MacBookPro16,1 | Terbukti untuk kipas dan sensor |
 | Batas tetap berlaku saat Windows berjalan, tidur, atau mati | Menurut dokumentasi AlDente, ya; ada pengguna yang melaporkan gagal |
 | `BCLM` **ditulis dari Windows** di MacBookPro16,1 | **Terbukti di laptop ini, 23 Desember 2026** |
-| Logika 55-65%, jeda panas, pembacaan data | Sudah ditulis, lolos 31 tes dengan SMC simulasi |
+| Logika 55-65%, jeda panas, pembacaan data | Sudah ditulis, lolos 51 tes dengan SMC simulasi |
 
 ### Hasil audit 23 Desember 2026
 
@@ -137,7 +137,7 @@ Bila aplikasi crash, `BCLM` tertinggal di nilai terakhir. Pada mode Protect nila
 2. Tugas bertanda **[MANUSIA]** dilakukan pemilik di laptopnya. Jangan mengarang hasilnya. Berhenti dan minta hasilnya.
 3. SMC hanya boleh ditulis lewat `SmcBattery.EnsureLimit`. **Hanya kunci `BCLM`, hanya 50-100.** Jangan pernah menulis kunci lain, termasuk untuk mencoba-coba.
 4. Jangan mematikan Memory Integrity, Secure Boot, blocklist driver, atau antivirus. Jangan memakai test signing.
-5. Jangan mengubah `ChargePolicy.cs`, `Smc.cs`, `GuardEngine.cs`, `SettingsStore.cs`, `SimulatedSmc.cs`, atau tes yang ada agar tes lulus. Bila tampak salah, berhenti dan jelaskan.
+5. Jangan mengubah `ChargePolicy.cs`, `Smc.cs`, `GuardEngine.cs`, `SettingsStore.cs`, `SimulatedSmc.cs`, `PipeProtocol.cs`, atau tes yang ada agar tes lulus. Bila tampak salah, berhenti dan jelaskan.
 6. Jangan menambah paket NuGet selain yang disebut di tugas.
 7. Bila satu kriteria gagal 3 kali, berhenti dan laporkan perintah, output, dan dugaan sebab.
 8. File tes yang sudah ada **terkunci**. Agent boleh menambah tes baru, tetapi tidak boleh mengubah, melewati, atau menghapus tes lama.
@@ -159,7 +159,7 @@ BatteryGuard/
   src/BatteryGuard.Cli/       T4         batteryguard.exe
   src/BatteryGuard.Tray/      T5, T6     UI WinForms
   scripts/                    T7         install.ps1, uninstall.ps1
-  tests/BatteryGuard.Tests/   SUDAH ADA  31 kasus tes
+  tests/BatteryGuard.Tests/   SUDAH ADA  57 kasus tes setelah T2
 ```
 
 ### Kunci SMC yang dibaca
@@ -306,34 +306,73 @@ public static class DriverStarter
 **Berhenti dan tanyakan** bila kontrak bertentangan dengan kode Core, atau bila perlu paket lain.
 
 ### T3 [AGENT] Named pipe
-Pipe `BatteryGuard`, satu baris JSON per permintaan dan jawaban, maksimal 4 KB, timeout 5 detik.
-ACL: LocalSystem kontrol penuh, Authenticated Users baca/tulis, **SID Network ditolak**.
+
+Isi perintah **sudah jadi dan teruji**: `PipeProtocol.Handle` dan `GuardReply` di Core. Jangan mengubahnya. Tugas ini hanya membuat jalurnya.
+
+**File yang boleh dibuat:** `src/BatteryGuard.Core/PipeClient.cs`, `src/BatteryGuard.Service/PipeServer.cs`, `tests/BatteryGuard.Tests/PipeClientTests.cs`.
+**File lama yang boleh diubah:** `src/BatteryGuard.Service/Program.cs` (mendaftarkan `PipeServer` dan argumen `--pipe`), `PROGRESS.md`. Tidak ada paket baru.
+
+```csharp
+// Core. Satu koneksi per permintaan.
+public static class PipeClient
+{
+    public const string DefaultPipe = "BatteryGuard";
+    // Service tidak ada, timeout, atau jawaban rusak -> null. Tidak pernah melempar exception karena jaringan pipe.
+    public static Task<GuardReply?> SendAsync(string json, string pipe = DefaultPipe, int timeoutMs = 2000, CancellationToken ct = default);
+}
+// Service
+public sealed class PipeServer(GuardEngine engine, string pipeName, FileLog log) : BackgroundService
+```
+
+- UTF-8 tanpa BOM, satu baris berakhiran `\n` ke tiap arah, lalu koneksi ditutup.
+- Batas `PipeProtocol.MaxBytes` dihitung **saat membaca**, bukan sesudahnya. Lebih dari itu: jawab `{"ok":false,"error":"Request too long."}` lalu tutup.
+- Klien yang diam lebih dari 5 detik diputus. Maksimal 4 koneksi bersamaan. Klien yang rusak atau putus tidak boleh menghentikan server.
+- Dibuat dengan `NamedPipeServerStreamAcl.Create`. ACL: LocalSystem dan pengguna yang menjalankan proses = FullControl; Authenticated Users = `ReadWrite` saja (tanpa `CreateNewInstance`); SID Network = **Deny** FullControl. Instance pertama memakai `PipeOptions.FirstPipeInstance`; bila gagal karena nama sudah dipakai, catat di log dan coba lagi tiap 30 detik.
+- Klien memakai `TokenImpersonationLevel.Identification`.
+- Nama default `BatteryGuard`; dengan `--simulate` menjadi `BatteryGuard-sim`; `--pipe <nama>` menimpa keduanya.
 
 | Permintaan | Efek |
 |---|---|
 | `{"cmd":"status"}` | tidak mengubah apa pun |
 | `{"cmd":"set","stopAt":65,"resumeAt":55}` | ubah batas |
-| `{"cmd":"heat","enabled":true,"pauseC":40,"resumeC":37}` | ubah proteksi panas |
+| `{"cmd":"heat","enabled":true,"pauseC":40,"resumeC":37}` | `pauseC` dan `resumeC` opsional |
 | `{"cmd":"mode","mode":"protect"}` | `protect`, `fullOnce`, atau `off` |
 
-Jawaban sukses:
-```json
-{"ok":true,"state":"Holding","soc":61,"limit":55,"currentMa":-20,"tempC":33.5,"cycles":312,"health":91,"stopAt":65,"resumeAt":55,"heat":true,"mode":"protect","error":null}
-```
-Jawaban gagal: `{"ok":false,"error":"message"}`. Setiap perubahan divalidasi dengan `GuardSettings.Validate()`, disimpan, lalu diterapkan lewat `GuardEngine.Update`, yang juga mengurus reset dan tick.
+Jawaban: `ok` = permintaan ditangani. Masalah SMC ada di `health` (`starting`, `ok`, `error`, `conflict`) dan `error`. `healthPercent` adalah kesehatan baterai.
 
-**Lulus bila:** ada tes untuk tiap perintah, JSON rusak, perintah tak dikenal, nilai di luar rentang (settings tidak berubah), dan pesan lebih dari 4 KB.
+**Lulus bila** (terhadap service `--simulate`)
+1. Tes `PipeClient`: pipe tidak ada -> `null` dalam batas waktu; jawaban rusak -> `null`.
+2. Uji langsung, tampilkan output: tiap perintah; JSON rusak; pesan 5.000 byte; klien yang tersambung lalu diam; 20 permintaan `status` paralel. Setelah semuanya, `status` tetap dijawab.
+3. Tampilkan ACL pipe yang sebenarnya.
+4. `dotnet build` tanpa warning, semua tes hijau.
 
 ### T4 [AGENT] CLI untuk manusia dan AI agent
+
+**File yang boleh dibuat:** `src/BatteryGuard.Core/CliCommand.cs`, `src/BatteryGuard.Cli/BatteryGuard.Cli.csproj` (`net10.0`, `AssemblyName` = `batteryguard`), `src/BatteryGuard.Cli/Program.cs`, `tests/BatteryGuard.Tests/CliCommandTests.cs`. **Boleh diubah:** `BatteryGuard.slnx`, `PROGRESS.md`.
+
+```csharp
+// Core. Fungsi murni: argumen menjadi JSON permintaan, atau pesan salah.
+public sealed record CliCommand(string? RequestJson, bool JsonOutput, string? Error, string? Pipe)
+{
+    public static CliCommand Parse(string[] args);
+}
+```
+
 ```
 batteryguard status [--json]
-batteryguard set --stop 65 --resume 55
+batteryguard limit 55 65          start dan stop, urutannya sama dengan UI
 batteryguard heat on|off
-batteryguard mode protect|full-once|off
+batteryguard full | on | off      on = protect
+batteryguard help
+Opsi untuk semua: --json, --pipe <nama>
 ```
-Exit code: 0 sukses, 1 ditolak service, 2 argumen salah, 3 service tidak berjalan. CLI hanya berbicara lewat pipe dan tidak menyentuh SMC.
 
-**Lulus bila:** keempat exit code teruji dan `status --json` menghasilkan JSON valid terhadap service `--simulate`.
+- Nama perintah sama dengan kolom perintah di UI.
+- Exit code: 0 sukses, 1 ditolak service, 2 argumen salah, 3 service tidak berjalan, 4 sukses tetapi `health` = `error` atau `conflict`.
+- Output biasa maksimal 4 baris, bahasa Inggris, contoh: `Holding at 61% (limit 55-65%)` lalu `33.5°C, health 83%, 188 cycles`. Output `--json` = jawaban service apa adanya, satu baris. Galat ke stderr; dengan `--json` galat juga berbentuk `{"ok":false,"error":"..."}` di stdout.
+- CLI tidak menyentuh SMC.
+
+**Lulus bila:** `CliCommand` punya tes untuk tiap perintah dan minimal 6 masukan salah; exit code 0, 1, 2, 3 ditunjukkan langsung terhadap service `--simulate`; `status --json` lolos `ConvertFrom-Json`.
 
 ---
 
