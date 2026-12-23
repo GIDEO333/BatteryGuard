@@ -27,6 +27,7 @@ public sealed class GuardEngine
     private int? _applied;
     private int _failures;
     private bool _conflict;
+    private bool _started;
 
     public GuardEngine(ISmcTransport smc, SettingsStore store, TimeProvider time, Action<string> log)
     {
@@ -50,6 +51,10 @@ public sealed class GuardEngine
                 var reading = _battery.ReadBattery();
                 if (_conflict)
                     return Set(new(EngineHealth.Conflict, null, reading, limit, _settings, "Another app keeps changing the charge limit.", now));
+
+                // After a restart: BCLM still at StopAt means that a charge was interrupted, so finish it.
+                if (!_started && limit == _settings.StopAt && limit < GuardSettings.MaxLimit) _policy.ContinueCharge();
+                _started = true;
 
                 var d = _policy.Decide(_settings, reading.Soc, reading.TempC);
                 if (d.FullOnceDone) FinishFullOnce();
@@ -77,8 +82,8 @@ public sealed class GuardEngine
         lock (_gate)
         {
             _store.Save(settings);
+            _policy.SettingsChanged(_settings, settings);
             _settings = settings;
-            _policy.Reset();
             _conflict = false;
             _foreignChanges.Clear();
             _applied = null;

@@ -122,7 +122,9 @@ Cara mencapainya:
 |---|---|---|
 | SoC >= 65 | 55 | Holding |
 | SoC <= 55 | 65 | Charging |
-| Di antara keduanya | ikut status terakhir; saat baru menyala: tahan | |
+| Di antara keduanya | ikut status terakhir; saat baru menyala: tahan, kecuali pengisian ke batas atas sedang berjalan | |
+| Batas atas dinaikkan pengguna, SoC di bawahnya | batas atas baru | Charging, langsung |
+| Pengaturan lain diubah | tidak berubah | status terakhir dipertahankan |
 | Suhu >= 40°C, sampai turun ke 37°C | 50 | HeatPause |
 | "Isi penuh sekali" | 100, lalu kembali otomatis | FullOnce |
 | Dimatikan pengguna | 100 | Off |
@@ -161,7 +163,7 @@ BatteryGuard/
   src/BatteryGuard.Cli/       T4         batteryguard.exe
   src/BatteryGuard.Tray/      T5, T6     UI WinForms
   scripts/                    T7         install.ps1, uninstall.ps1
-  tests/BatteryGuard.Tests/   SUDAH ADA  112 kasus tes setelah T4
+  tests/BatteryGuard.Tests/   SUDAH ADA  120 kasus tes setelah pembaruan 7
 ```
 
 ### Kunci SMC yang dibaca
