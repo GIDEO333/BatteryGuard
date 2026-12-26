@@ -1,0 +1,45 @@
+name: Release
+
+# Push a tag such as v1.1.0 to build the setup zip on GitHub and publish it under Releases.
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Check that the tag matches the version
+        shell: powershell
+        run: |
+          foreach ($name in 'Service', 'Cli', 'Tray') {
+            $file = "src\BatteryGuard.$name\BatteryGuard.$name.csproj"
+            $version = ([xml] (Get-Content -LiteralPath $file -Raw)).SelectSingleNode('//Version').InnerText
+            if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "$file has version $version, the tag is $env:GITHUB_REF_NAME" }
+          }
+
+      - name: Test and build the zip
+        shell: powershell
+        run: .\scripts\release.ps1
+
+      - name: Publish
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = @(Get-ChildItem publish\BatteryGuard-*.zip)
+          if ($zip.Count -ne 1) { throw "Expected one zip, found $($zip.Count)" }
+          $hash = (Get-FileHash -LiteralPath $zip[0].FullName -Algorithm SHA256).Hash
+          $notes = "Download the zip, extract all of it, then double-click Setup.cmd. Only for the 16-inch 2019 MacBook Pro running Windows.`n`nSHA-256: $hash"
+          gh release create $env:GITHUB_REF_NAME $zip[0].FullName --verify-tag --title "BatteryGuard $env:GITHUB_REF_NAME" --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }

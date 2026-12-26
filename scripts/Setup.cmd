@@ -1,0 +1,7 @@
+@echo off
+if not exist "%~dp0setup.ps1" (
+  echo Extract the whole zip first, then run Setup.cmd.
+  pause
+  exit /b 1
+)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup.ps1"

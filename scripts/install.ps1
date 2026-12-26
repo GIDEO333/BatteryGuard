@@ -47,8 +47,11 @@ try {
     if (-not $driver) { throw 'SMC driver not installed.' }
     $driverFile = $driver.PathName -replace '^\\\?\?\\', ''
     if ((Get-AuthenticodeSignature -LiteralPath $driverFile).Status -ne 'Valid') { throw "SMC driver signature is not valid: $driverFile" }
-    $runtimes = & "$env:ProgramFiles\dotnet\dotnet.exe" --list-runtimes
-    if (-not ($runtimes -match '^Microsoft\.WindowsDesktop\.App 10\.')) { throw '.NET 10 Desktop Runtime is not installed.' }
+    if (-not (Test-Path -LiteralPath (Join-Path $Source 'coreclr.dll'))) {   # release packages bring .NET along
+        $dotnet = "$env:ProgramFiles\dotnet\dotnet.exe"
+        $runtimes = if (Test-Path -LiteralPath $dotnet) { & $dotnet --list-runtimes }
+        if (-not ($runtimes -match '^Microsoft\.WindowsDesktop\.App 10\.')) { throw '.NET 10 Desktop Runtime is not installed.' }
+    }
     if ((Test-Path -LiteralPath $data) -and ((Get-Item -LiteralPath $data -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw "$data is a link. Remove it first."
     }

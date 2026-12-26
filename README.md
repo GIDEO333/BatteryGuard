@@ -54,8 +54,8 @@ The tray application and CLI never access the SMC directly; all hardware access 
 
 - Windows 10/11 x64.
 - **MacBookPro16,1** or **MacBookPro16,4** (the installer only accepts these models).
-- The **`AppleSMC` driver** from [Macs Fan Control 1.5.16](https://github.com/crystalidea/macs-fan-control/releases/tag/v1.5.16) - not included in this repository. The driver must be `RUNNING` and validly signed.
-- **.NET 10 Desktop Runtime** to run published builds (the build script publishes framework-dependent), and the **.NET 10 SDK** to build from source.
+- The **`AppleSMC` driver** from [Macs Fan Control 1.5.16](https://github.com/crystalidea/macs-fan-control/releases/tag/v1.5.16) - not included in this repository; `Setup.cmd` installs it. The driver must be `RUNNING` and validly signed.
+- To build from source: the **.NET 10 SDK**. The release zip needs no separate .NET.
 - Close `MacsFanControl.exe` while BatteryGuard is active; only one process can open the SMC at a time.
 
 ## Build and test
@@ -74,6 +74,14 @@ The script runs all tests and publishes four programs to `publish\app`:
 - `smcprobe.exe` — SMC probe
 
 ## Installation
+
+1. Download `BatteryGuard-<version>.zip` from [Releases](https://github.com/GIDEO333/BatteryGuard/releases/latest).
+2. Extract the whole zip.
+3. Double-click `Setup.cmd` and allow administrator access.
+
+The zip contains .NET. If the `AppleSMC` driver is missing, setup asks first, then downloads Macs Fan Control 1.5.16 from its official GitHub release, checks its SHA-256 and installs it. The programs are not code-signed, so Windows may show a warning before the first start.
+
+### Install a local build
 
 Run **Windows PowerShell 5.1 (64-bit) as Administrator**:
 
@@ -127,14 +135,14 @@ src/
   BatteryGuard.Tray/      WinForms tray application
   BatteryGuard.Probe/     smcprobe for reading and testing SMC
 tests/BatteryGuard.Tests/ unit tests
-scripts/                  build.ps1, install.ps1, uninstall.ps1
+scripts/                  Setup.cmd, setup.ps1, install.ps1, uninstall.ps1, build.ps1, release.ps1
 docs/
   DESIGN.md               design, architecture, and validation plan
   DEVLOG.md               implementation and hardware test history
   test-logs/              recorded battery test data
   ui/                     application screenshots and UI design sources
 assets/                   application icon
-.github/workflows/ci.yml  continuous integration
+.github/workflows/        tests on every push, release zip on every version tag
 README.md  LICENSE  NOTICE.txt  BatteryGuard.slnx
 ```
 
@@ -150,7 +158,6 @@ README.md  LICENSE  NOTICE.txt  BatteryGuard.slnx
 - This is a local utility for a specific laptop and Windows version, not a general-purpose product. It has not been tested on other hardware.
 - The app requires a signed third-party driver (`AppleSMC` from Macs Fan Control). Do not disable Memory Integrity, Secure Boot, or antivirus to run it.
 - Writing to the SMC can affect hardware. Use at your own risk and create a Windows restore point first.
-- The current stable version is **1.0.0**. A proposed 1.0.1 change was reverted because it caused a 1% top-up loop when `stopAt` was raised above the current battery percentage.
 - Only `BCLM` is written; the app does not modify any other SMC key.
 
 ## License and credits
