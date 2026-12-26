@@ -1,60 +1,60 @@
 # BatteryGuard
 
-BatteryGuard adalah aplikasi Windows (.NET 10) untuk menjaga baterai MacBook yang menjalankan Windows tetap di rentang pengisian yang dipilih. Charger boleh tetap tercolok, tetapi pengisian dihentikan dan dilanjutkan otomatis dengan menulis batas pengisian `BCLM` pada SMC Apple melalui driver `AppleSMC`.
+BatteryGuard is a Windows application (.NET 10) that keeps a MacBook running Windows within a chosen battery charge range. The charger can stay plugged in while charging is stopped and resumed automatically by writing the `BCLM` charge-limit value to the Apple SMC through the `AppleSMC` driver.
 
-![Tampilan utama BatteryGuard](docs/ui/jendela-utama.png)
+![BatteryGuard main window](docs/ui/batteryguard-main.png)
 
-> **Peringatan:** proyek ini menulis nilai ke SMC dan hanya diuji pada **MacBook Pro 16 inci 2019 (MacBookPro16,1)** dengan Windows 10 Pro 22H2. Jangan gunakan pada perangkat lain. Baca bagian [Prasyarat](#prasyarat) dan [Batasan dan peringatan](#batasan-dan-peringatan) sebelum memasang.
+> **Warning:** this project writes values to the SMC and has only been tested on a **MacBook Pro 16-inch 2019 (MacBookPro16,1)** running Windows 10 Pro 22H2. Do not use it on other devices. Read [Prerequisites](#prerequisites) and [Limitations and warnings](#limitations-and-warnings) before installing.
 
-## Fitur
+## Features
 
-- **Batas pengisian (Sailing):** berhenti mengisi di batas atas (default 65%) dan mulai lagi di batas bawah (default 55%). Rentang dapat diatur lewat tray atau CLI.
-- **Perlindungan panas:** pengisian dijeda saat suhu baterai mencapai 40 °C dan dilanjutkan setelah turun ke 37 °C.
-- **Mode:** `Protect` (default), `Full once` (isi penuh 100% sekali lalu kembali), dan `Off` (BCLM 100).
-- **Service Windows:** berjalan sebagai `LocalSystem` dengan start otomatis (delayed), tetap bekerja tanpa jendela terbuka dan pulih sendiri saat gagal.
-- **Tray WinForms:** status baterai, batas, pengaturan, dan grafik riwayat 24 jam / 7 hari. Tanpa Electron/WebView.
-- **CLI:** `batteryguard status`, `limit`, `heat`, `full`, `on`, `off`, dengan output `--json` untuk otomasi.
-- **Probe SMC:** `smcprobe.exe` untuk membaca kunci SMC dan (khusus pengujian) menulis `BCLM`. 
+- **Charge limit (Sailing):** stop charging at the upper limit (default 65%) and resume at the lower limit (default 55%). Both limits can be changed from the tray or the CLI.
+- **Heat protection:** pause charging when the battery temperature reaches 40 °C and resume after it drops to 37 °C.
+- **Modes:** `Protect` (default), `Full once` (charge to 100% once, then return automatically), and `Off` (BCLM 100).
+- **Windows service:** runs as `LocalSystem` with delayed automatic start, keeps working with no window open, and restarts automatically on failure.
+- **WinForms tray app:** battery status, limits, settings, and 24-hour / 7-day history charts. No Electron or WebView.
+- **CLI:** `batteryguard status`, `limit`, `heat`, `full`, `on`, `off`, with `--json` output for automation.
+- **SMC probe:** `smcprobe.exe` reads SMC keys and (for testing only) writes `BCLM`.
 
-## Prasyarat
+## Prerequisites
 
 - Windows 10/11 x64.
-- **MacBookPro16,1** atau **MacBookPro16,4** (hanya model ini yang lolos pengecekan installer).
-- **Driver `AppleSMC`** dari [Macs Fan Control 1.5.16](https://github.com/crystalidea/macs-fan-control/releases/tag/v1.5.16) — tidak disertakan dalam repo ini. Driver harus berstatus `RUNNING` dan bertanda tangan valid.
-- **.NET 10 Desktop Runtime** untuk menjalankan aplikasi hasil build (memakai publish framework-dependent), dan **.NET 10 SDK** untuk build dari sumber.
-- Tutup `MacsFanControl.exe` saat BatteryGuard dipakai; SMC hanya dapat dibuka satu proses pada satu waktu.
+- **MacBookPro16,1** or **MacBookPro16,4** (the installer only accepts these models).
+- The **`AppleSMC` driver** from [Macs Fan Control 1.5.16](https://github.com/crystalidea/macs-fan-control/releases/tag/v1.5.16) — not included in this repository. The driver must be `RUNNING` and validly signed.
+- **.NET 10 Desktop Runtime** to run published builds (the build script publishes framework-dependent), and the **.NET 10 SDK** to build from source.
+- Close `MacsFanControl.exe` while BatteryGuard is active; only one process can open the SMC at a time.
 
-## Build dan tes
+## Build and test
 
-Jalankan dari PowerShell di root repo:
+Run from PowerShell at the repository root:
 
 ```powershell
 .\scripts\build.ps1
 ```
 
-Skrip ini menjalankan seluruh tes lalu mem-publish empat program ke `publish\app`:
+The script runs all tests and publishes four programs to `publish\app`:
 
-- `BatteryGuard.Service.exe` — service Windows
-- `BatteryGuard.exe` — tray/aplikasi jendela
-- `batteryguard-cli.exe` — CLI (`batteryguard` setelah dipasang)
-- `smcprobe.exe` — probe SMC
+- `BatteryGuard.Service.exe` — Windows service
+- `BatteryGuard.exe` — tray/window app
+- `batteryguard-cli.exe` — CLI (`batteryguard` after installation)
+- `smcprobe.exe` — SMC probe
 
-## Instalasi
+## Installation
 
-Jalankan **Windows PowerShell 5.1 64-bit sebagai Administrator**:
+Run **Windows PowerShell 5.1 (64-bit) as Administrator**:
 
 ```powershell
 $ps = "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
-Start-Process $ps -Verb RunAs -Wait -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','<path-ke-repo>\scripts\install.ps1','-Source','<path-ke-repo>\publish\app'
+Start-Process $ps -Verb RunAs -Wait -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','<path-to-repo>\scripts\install.ps1','-Source','<path-to-repo>\publish\app'
 ```
 
-Installer akan memeriksa model, driver, tanda tangan driver, runtime, menyalin program ke `C:\Program Files\BatteryGuard`, membuat service, mengatur ACL `%ProgramData%\BatteryGuard`, menambahkan `batteryguard` ke PATH, serta membuat shortcut dan autostart. Log ada di `%TEMP%\batteryguard-install.log`; baris terakhir harus `DONE`.
+The installer checks the laptop model, driver, driver signature, and runtime; copies the program to `C:\Program Files\BatteryGuard`; creates the service; secures `%ProgramData%\BatteryGuard` with ACLs; adds `batteryguard` to PATH; and creates the shortcut and autostart entry. The log is at `%TEMP%\batteryguard-install.log`; its last line must be `DONE`.
 
 ### Uninstall
 
-Jalankan `scripts\uninstall.ps1` dengan cara yang sama (Administrator, PowerShell 5.1). Uninstaller menghentikan dan menghapus service, folder program, entri PATH, autostart, shortcut, dan mengembalikan `BCLM` ke 100. Driver `AppleSMC` tetap dibiarkan.
+Run `scripts\uninstall.ps1` the same way (Administrator, Windows PowerShell 5.1). The uninstaller stops and removes the service, program folder, PATH entry, autostart entry, and shortcut, then resets `BCLM` to 100. The `AppleSMC` driver is left in place.
 
-## Penggunaan CLI
+## CLI usage
 
 ```powershell
 batteryguard status
@@ -62,53 +62,53 @@ batteryguard status --json
 batteryguard limit 55 65     # resumeAt 55%, stopAt 65%
 batteryguard heat on
 batteryguard heat off
-batteryguard full            # isi penuh 100% sekali
-batteryguard on              # mode Protect
-batteryguard off             # matikan perlindungan (BCLM 100)
+batteryguard full            # charge to 100% once
+batteryguard on              # Protect mode
+batteryguard off             # disable protection (BCLM 100)
 ```
 
-Batas yang valid: `resumeAt` minimal 50%, `resumeAt` dan `stopAt` berbeda minimal 5 poin, `stopAt` maksimal 100%. Pengaturan juga dapat diubah lewat jendela tray.
+Valid limits: `resumeAt` at least 50%, at least 5 points between `resumeAt` and `stopAt`, and `stopAt` at most 100%. Settings can also be changed from the tray window.
 
-## Cara kerja
+## How it works
 
-Nilai `BCLM` adalah batas atas pengisian. Untuk membuat batas bawah, BatteryGuard memindahkan nilainya:
+`BCLM` is the upper charge limit. To enforce a lower bound, BatteryGuard moves the limit up and down:
 
-| Kondisi | Nilai BCLM | Status |
+| Condition | BCLM value | State |
 |---|---|---|
-| Persentase baterai >= batas atas | batas bawah (mis. 55) | `Holding` |
-| Persentase baterai <= batas bawah | batas atas (mis. 65) | `Charging` |
-| Suhu >= 40 °C sampai turun ke 37 °C | 50 | `HeatPause` |
-| Mode Full once | 100 lalu kembali otomatis | `FullOnce` |
-| Mode Off | 100 | `Off` |
+| Battery percentage >= upper limit | lower limit (e.g. 55) | `Holding` |
+| Battery percentage <= lower limit | upper limit (e.g. 65) | `Charging` |
+| Temperature >= 40 °C until it drops to 37 °C | 50 | `HeatPause` |
+| Full once mode | 100, then restored automatically | `FullOnce` |
+| Off mode | 100 | `Off` |
 
-Jika service berhenti mendadak pada mode Protect, `BCLM` tetap berada di nilai terakhir (50–65). Jeda panas tidak dapat menahan pengisian bila baterai di bawah 50%.
+If the service stops unexpectedly in Protect mode, `BCLM` stays at its last value (50–65). Heat pause cannot stop charging when the battery is below 50%.
 
-## Struktur repo
+## Repository layout
 
 ```text
-src/BatteryGuard.Core/      logika kebijakan, SMC, named pipe, log, pengaturan
-src/BatteryGuard.Service/   service Windows dan named pipe server
-src/BatteryGuard.Cli/       CLI batteryguard-cli
-src/BatteryGuard.Tray/      aplikasi tray WinForms
-src/BatteryGuard.Probe/     smcprobe.exe untuk membaca/menguji SMC
-tests/BatteryGuard.Tests/   tes unit
+src/BatteryGuard.Core/      policy logic, SMC access, named pipe, logging, settings
+src/BatteryGuard.Service/   Windows service and named pipe server
+src/BatteryGuard.Cli/       batteryguard-cli CLI
+src/BatteryGuard.Tray/      WinForms tray application
+src/BatteryGuard.Probe/     smcprobe.exe for reading and testing SMC
+tests/BatteryGuard.Tests/   unit tests
 scripts/                    build.ps1, install.ps1, uninstall.ps1
-docs/                       log pengujian dan aset desain UI
-PLAN.md, PROGRESS.md        catatan perancangan dan riwayat pengerjaan
-NOTICE.txt                  atribusi pihak ketiga
+docs/                       test logs and UI design assets
+PLAN.md, PROGRESS.md        design notes and work history
+NOTICE.txt                  third-party attribution
 ```
 
-## Batasan dan peringatan
+## Limitations and warnings
 
-- Proyek ini adalah utilitas lokal untuk perangkat dan versi Windows tertentu, bukan produk umum. Pengujian di perangkat lain di luar MacBookPro16,1 belum dilakukan.
-- Aplikasi memerlukan driver pihak ketiga bertanda tangan (`AppleSMC` dari Macs Fan Control). Jangan menonaktifkan Memory Integrity, Secure Boot, atau antivirus untuk menjalankannya.
-- Menulis SMC dapat memengaruhi perangkat keras. Gunakan dengan risiko sendiri dan pastikan memiliki titik pemulihan (restore point) Windows.
-- Versi saat ini adalah **1.0.0**. Perubahan 1.0.1 sempat di-rollback karena bug pengisian ulang 1% saat `stopAt` dinaikkan di atas persentase baterai saat itu.
-- Hanya `BCLM` yang ditulis; aplikasi tidak mengubah kunci SMC lain.
+- This is a local utility for a specific laptop and Windows version, not a general-purpose product. It has not been tested on other hardware.
+- The app requires a signed third-party driver (`AppleSMC` from Macs Fan Control). Do not disable Memory Integrity, Secure Boot, or antivirus to run it.
+- Writing to the SMC can affect hardware. Use at your own risk and create a Windows restore point first.
+- The current version is **1.0.0**. An attempted 1.0.1 change was rolled back because it caused a 1% top-up loop when `stopAt` was raised above the current battery percentage.
+- Only `BCLM` is written; the app does not modify any other SMC key.
 
-## Lisensi dan kredit
+## License and credits
 
-Dirilis di bawah lisensi [MIT](LICENSE).
+Released under the [MIT License](LICENSE).
 
-- Akses driver `\\.\APPLESMC` diadaptasi dari [OpenBootCamp](https://github.com/jorgechavezxyz/OpenBootCamp) (MIT) — lihat [NOTICE.txt](NOTICE.txt).
-- Font [JetBrains Mono](https://www.jetbrains.com/lp/mono/) disertakan dengan lisensi SIL Open Font License 1.1 — lihat `src/BatteryGuard.Tray/Fonts/OFL.txt`.
+- Driver access for `\\.\APPLESMC` is adapted from [OpenBootCamp](https://github.com/jorgechavezxyz/OpenBootCamp) (MIT) — see [NOTICE.txt](NOTICE.txt).
+- The [JetBrains Mono](https://www.jetbrains.com/lp/mono/) font is included under the SIL Open Font License 1.1 — see `src/BatteryGuard.Tray/Fonts/OFL.txt`.
