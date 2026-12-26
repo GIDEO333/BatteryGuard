@@ -1,4 +1,4 @@
-# BatteryGuard: plan for building a battery management app for Windows
+# BatteryGuard: Design and Implementation Plan
 
 **Purpose:** the charger may stay plugged in, but the battery is held around 55-65% and is not charged when hot.
 **Device:** MacBook Pro 16" 2019 (Intel, T2 chip), Windows 10 Pro 22H2 running directly from an external USB SSD.
@@ -143,7 +143,7 @@ If the app crashes, `BCLM` stays at the last value. In Protect mode its value is
 6. Do not add NuGet packages other than those mentioned in the task.
 7. If a criterion fails 3 times, stop and report the command, output, and suspected cause.
 8. Existing test files are **locked**. The agent may add new tests, but must not modify, skip, or delete old tests.
-9. Start a session by reading `PROGRESS.md`. End a session by adding one entry: task, result of each criterion, small decisions made, number of attempts, and token estimate.
+9. Start a session by reading `docs/DEVLOG.md`. End a session by adding one entry: task, result of each criterion, small decisions made, number of attempts, and token estimate.
 10. "Passed" must be proven with real command output, not a statement. The owner may request review by another model, but it is not required.
 11. Do not copy code from ChargeGuard (noncommercial license). OpenBootCamp is MIT licensed; attribution is in `NOTICE.txt`.
 
@@ -153,7 +153,7 @@ If the app crashes, `BCLM` stays at the last value. In Protect mode its value is
 
 ```
 BatteryGuard/
-  PLAN.md  PROGRESS.md  NOTICE.txt  BatteryGuard.slnx
+  README.md  LICENSE  NOTICE.txt  BatteryGuard.slnx  docs/DESIGN.md  docs/DEVLOG.md
   docs/ui/                    ALREADY EXISTS  UI design images and sources
   src/BatteryGuard.Core/      ALREADY EXISTS  logic, SMC reads, driver access
   src/BatteryGuard.Probe/     ALREADY EXISTS  smcprobe.exe for Phase 0
@@ -258,7 +258,7 @@ The logic is **already done and tested**: `GuardEngine`, `SettingsStore`, `Charg
 | `src/BatteryGuard.Service/DriverStarter.cs` | starts the driver |
 | `tests/BatteryGuard.Tests/LogTests.cs` | tests for `HistoryLog` and `FileLog` |
 
-Old files that may be changed: `BatteryGuard.slnx` (register the project) and `PROGRESS.md`. New package allowed: `Microsoft.Extensions.Hosting.WindowsServices` version 10.x.
+Old files that may be changed: `BatteryGuard.slnx` (register the project) and `docs/DEVLOG.md`. New package allowed: `Microsoft.Extensions.Hosting.WindowsServices` version 10.x.
 
 **Contract**
 
@@ -312,7 +312,7 @@ public static class DriverStarter
 Command contents are **already done and tested**: `PipeProtocol.Handle` and `GuardReply` in Core. Do not change them. This task only creates the channel.
 
 **Files that may be created:** `src/BatteryGuard.Core/PipeClient.cs`, `src/BatteryGuard.Service/PipeServer.cs`, `tests/BatteryGuard.Tests/PipeClientTests.cs`.
-**Old files that may be changed:** `src/BatteryGuard.Service/Program.cs` (register `PipeServer` and the `--pipe` argument), `PROGRESS.md`. No new packages.
+**Old files that may be changed:** `src/BatteryGuard.Service/Program.cs` (register `PipeServer` and the `--pipe` argument), `docs/DEVLOG.md`. No new packages.
 
 ```csharp
 // Core. One connection per request.
@@ -350,7 +350,7 @@ Response: `ok` = request handled. SMC problems are in `health` (`starting`, `ok`
 
 ### T4 [AGENT] CLI for humans and AI agents
 
-**Files that may be created:** `src/BatteryGuard.Core/CliCommand.cs`, `src/BatteryGuard.Cli/BatteryGuard.Cli.csproj` (`net10.0`, `AssemblyName` = `batteryguard`), `src/BatteryGuard.Cli/Program.cs`, `tests/BatteryGuard.Tests/CliCommandTests.cs`. **May be changed:** `BatteryGuard.slnx`, `PROGRESS.md`.
+**Files that may be created:** `src/BatteryGuard.Core/CliCommand.cs`, `src/BatteryGuard.Cli/BatteryGuard.Cli.csproj` (`net10.0`, `AssemblyName` = `batteryguard`), `src/BatteryGuard.Cli/Program.cs`, `tests/BatteryGuard.Tests/CliCommandTests.cs`. **May be changed:** `BatteryGuard.slnx`, `docs/DEVLOG.md`.
 
 ```csharp
 // Core. Pure function: arguments become request JSON, or an error message.
@@ -384,7 +384,7 @@ Reference design: **transparent terminal style**, `docs/ui/terminal-1.png` and `
 
 ### Language
 
-All user-visible text uses **English**: window, tray, CLI, error messages, logs, and installation scripts. Decimals use a dot (`33.5°C`). `PLAN.md` and `PROGRESS.md` remain in Indonesian.
+All user-visible text uses **English**: window, tray, CLI, error messages, logs, and installation scripts. Decimals use a dot (`33.5°C`). The design notes and development log are maintained in English.
 
 ### Design tokens
 
@@ -417,7 +417,7 @@ JetBrains Mono Regular and Bold fonts (OFL license, files and license included, 
 The logic is **already done and tested** in `src/BatteryGuard.Core/Ui`: `StatusText` (all status sentences), `UiCommand` (command column), `UiLogic` (limits and 100 bars), `HistoryReader` (chart data). Do not change them and do not rewrite their sentences elsewhere.
 
 **Files that may be created** in `src/BatteryGuard.Tray/`: `BatteryGuard.Tray.csproj` (`net10.0-windows`, WinForms, `WinExe`, `AssemblyName` = `BatteryGuard`), `app.manifest`, `Program.cs`, `TrayIcon.cs`, `MainForm.cs`, `ScreenState.cs`, `Screen.cs`, `Theme.cs`, `Backdrop.cs`, `ScreenAccessibility.cs`. Fonts are in `Fonts/`, made embedded resources; `OFL.txt` is also copied to output.
-**May be changed:** `BatteryGuard.slnx`, `PROGRESS.md`. No new packages.
+**May be changed:** `BatteryGuard.slnx`, `docs/DEVLOG.md`. No new packages.
 
 ```csharp
 // Everything that needs to be drawn. No I/O here.
@@ -495,7 +495,7 @@ Bars without data are not drawn. If everything is empty: `No history yet. Charts
 
 `scripts/install.ps1`, `scripts/uninstall.ps1`, and `assets/BatteryGuard.ico` are **already done**. Do not change them; if something is wrong, stop and report.
 
-**May be changed:** `*.csproj` of Service, Cli, and Tray; `MainForm.cs` only for the window icon; `.gitignore`; `PROGRESS.md`. **May be created:** `scripts/build.ps1`.
+**May be changed:** `*.csproj` of Service, Cli, and Tray; `MainForm.cs` only for the window icon; `.gitignore`; `docs/DEVLOG.md`. **May be created:** `scripts/build.ps1`.
 
 - `ApplicationIcon` = `..\..\assets\BatteryGuard.ico` and `Version` = `1.0.0` in all three.
 - CLI `AssemblyName` becomes `batteryguard-cli`, because `batteryguard.exe` and `BatteryGuard.exe` collide in one folder. Users still type `batteryguard` via `bin\batteryguard.cmd` created by the installer.
@@ -535,7 +535,7 @@ Bars without data are not drawn. If everything is empty: `No history yet. Charts
 ## 11. Prompt for the executor
 
 ```
-Read PLAN.md and PROGRESS.md to the end. Follow section 4 without exception.
+Read docs/DESIGN.md and docs/DEVLOG.md to the end. Follow section 4 without exception.
 Do only task T0. Run every command in "Pass if" and
 show its output. If this task is marked [HUMAN], stop and
 give me the steps. Do not start the next task.

@@ -1,10 +1,29 @@
 # BatteryGuard
 
-BatteryGuard is a Windows application (.NET 10) that keeps a MacBook running Windows within a chosen battery charge range. The charger can stay plugged in while charging is stopped and resumed automatically by writing the `BCLM` charge-limit value to the Apple SMC through the `AppleSMC` driver.
+[![CI](https://github.com/GIDEO333/BatteryGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/GIDEO333/BatteryGuard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4.svg)](https://dotnet.microsoft.com/)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)
+
+BatteryGuard is a native Windows application (.NET 10) that keeps a MacBook running Windows within a chosen battery charge range. The charger can stay plugged in while charging is stopped and resumed automatically by writing the `BCLM` charge-limit value to the Apple SMC through the `AppleSMC` driver.
 
 ![BatteryGuard now and history views](docs/ui/batteryguard-main.png)
 
 > **Warning:** this project writes values to the SMC and has only been tested on a **MacBook Pro 16-inch 2019 (MacBookPro16,1)** running Windows 10 Pro 22H2. Do not use it on other devices. Read [Prerequisites](#prerequisites) and [Limitations and warnings](#limitations-and-warnings) before installing.
+
+## Contents
+
+- [Features](#features)
+- [Architecture](#architecture)
+- [Prerequisites](#prerequisites)
+- [Build and test](#build-and-test)
+- [Installation](#installation)
+- [CLI usage](#cli-usage)
+- [How it works](#how-it-works)
+- [Repository layout](#repository-layout)
+- [Documentation](#documentation)
+- [Limitations and warnings](#limitations-and-warnings)
+- [License and credits](#license-and-credits)
 
 ## Features
 
@@ -16,11 +35,26 @@ BatteryGuard is a Windows application (.NET 10) that keeps a MacBook running Win
 - **CLI:** `batteryguard status`, `limit`, `heat`, `full`, `on`, `off`, with `--json` output for automation.
 - **SMC probe:** `smcprobe.exe` reads SMC keys and (for testing only) writes `BCLM`.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  Tray["WinForms tray app"] --> Pipe["Named pipe"]
+  CLI["batteryguard CLI"] --> Pipe
+  Pipe --> Service["Windows service (LocalSystem)"]
+  Service --> Policy["Charge policy<br/>Sailing + heat protection"]
+  Policy --> Smc["SMC access layer"]
+  Smc --> Driver["AppleSMC driver"]
+  Driver --> Hardware["Apple SMC (BCLM)"]
+```
+
+The tray application and CLI never access the SMC directly; all hardware access goes through the service over a named pipe. Only the `BCLM` key is written, and only within the 50-100% range.
+
 ## Prerequisites
 
 - Windows 10/11 x64.
 - **MacBookPro16,1** or **MacBookPro16,4** (the installer only accepts these models).
-- The **`AppleSMC` driver** from [Macs Fan Control 1.5.16](https://github.com/crystalidea/macs-fan-control/releases/tag/v1.5.16) — not included in this repository. The driver must be `RUNNING` and validly signed.
+- The **`AppleSMC` driver** from [Macs Fan Control 1.5.16](https://github.com/crystalidea/macs-fan-control/releases/tag/v1.5.16) - not included in this repository. The driver must be `RUNNING` and validly signed.
 - **.NET 10 Desktop Runtime** to run published builds (the build script publishes framework-dependent), and the **.NET 10 SDK** to build from source.
 - Close `MacsFanControl.exe` while BatteryGuard is active; only one process can open the SMC at a time.
 
@@ -81,29 +115,42 @@ Valid limits: `resumeAt` at least 50%, at least 5 points between `resumeAt` and 
 | Full once mode | 100, then restored automatically | `FullOnce` |
 | Off mode | 100 | `Off` |
 
-If the service stops unexpectedly in Protect mode, `BCLM` stays at its last value (50–65). Heat pause cannot stop charging when the battery is below 50%.
+If the service stops unexpectedly in Protect mode, `BCLM` stays at its last value (50-65). Heat pause cannot stop charging when the battery is below 50%.
 
 ## Repository layout
 
 ```text
-src/BatteryGuard.Core/      policy logic, SMC access, named pipe, logging, settings
-src/BatteryGuard.Service/   Windows service and named pipe server
-src/BatteryGuard.Cli/       batteryguard-cli CLI
-src/BatteryGuard.Tray/      WinForms tray application
-src/BatteryGuard.Probe/     smcprobe.exe for reading and testing SMC
-tests/BatteryGuard.Tests/   unit tests
-scripts/                    build.ps1, install.ps1, uninstall.ps1
-docs/                       test logs and UI design assets
-PLAN.md, PROGRESS.md        design notes and work history
-NOTICE.txt                  third-party attribution
+src/
+  BatteryGuard.Core/      charge policy, SMC access, named pipe, logging, settings
+  BatteryGuard.Service/   Windows service and named pipe server
+  BatteryGuard.Cli/       batteryguard command-line interface
+  BatteryGuard.Tray/      WinForms tray application
+  BatteryGuard.Probe/     smcprobe for reading and testing SMC
+tests/BatteryGuard.Tests/ unit tests
+scripts/                  build.ps1, install.ps1, uninstall.ps1
+docs/
+  DESIGN.md               design, architecture, and validation plan
+  DEVLOG.md               implementation and hardware test history
+  test-logs/              recorded battery test data
+  ui/                     application screenshots and UI design sources
+assets/                   application icon
+.github/workflows/ci.yml  continuous integration
+README.md  LICENSE  NOTICE.txt  BatteryGuard.slnx
 ```
+
+## Documentation
+
+- [Design and Implementation Plan](docs/DESIGN.md) — architecture, SMC keys, validation phases, and performance budget.
+- [Development Log](docs/DEVLOG.md) — implementation milestones and hardware validation history.
+- [Test logs](docs/test-logs/) — recorded charge-limit and sleep test data.
+- [Documentation index](docs/README.md) — guide to the `docs/` folder.
 
 ## Limitations and warnings
 
 - This is a local utility for a specific laptop and Windows version, not a general-purpose product. It has not been tested on other hardware.
 - The app requires a signed third-party driver (`AppleSMC` from Macs Fan Control). Do not disable Memory Integrity, Secure Boot, or antivirus to run it.
 - Writing to the SMC can affect hardware. Use at your own risk and create a Windows restore point first.
-- The current version is **1.0.0**. An attempted 1.0.1 change was rolled back because it caused a 1% top-up loop when `stopAt` was raised above the current battery percentage.
+- The current stable version is **1.0.0**. A proposed 1.0.1 change was reverted because it caused a 1% top-up loop when `stopAt` was raised above the current battery percentage.
 - Only `BCLM` is written; the app does not modify any other SMC key.
 
 ## License and credits
