@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>BatteryGuard jendela utama</title>
+<title>BatteryGuard main window</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -20,8 +20,8 @@ a{color:#1B5E9E}a:hover{color:#124272}
   </div>
 
   <div style="flex: none; display: flex; gap: 24px; padding: 0 24px; background: #DDE4EA">
-    <button onClick="{{ showNow }}" aria-pressed="{{ isNow }}" style="height: 44px; padding: 0; border: 0; border-bottom: 3px solid {{ nowLine }}; background: transparent; color: #15232F; font: inherit; font-weight: 600; cursor: pointer">Sekarang</button>
-    <button onClick="{{ showHistory }}" aria-pressed="{{ isHistory }}" style="height: 44px; padding: 0; border: 0; border-bottom: 3px solid {{ historyLine }}; background: transparent; color: #15232F; font: inherit; font-weight: 600; cursor: pointer">Riwayat</button>
+    <button onClick="{{ showNow }}" aria-pressed="{{ isNow }}" style="height: 44px; padding: 0; border: 0; border-bottom: 3px solid {{ nowLine }}; background: transparent; color: #15232F; font: inherit; font-weight: 600; cursor: pointer">Now</button>
+    <button onClick="{{ showHistory }}" aria-pressed="{{ isHistory }}" style="height: 44px; padding: 0; border: 0; border-bottom: 3px solid {{ historyLine }}; background: transparent; color: #15232F; font: inherit; font-weight: 600; cursor: pointer">History</button>
   </div>
 
   <sc-if value="{{ isNow }}" hint-placeholder-val="{{ true }}">
@@ -47,23 +47,23 @@ a{color:#1B5E9E}a:hover{color:#124272}
 
     <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 16px">
       <label style="display: flex; flex-direction: column">
-        <span>Mulai mengisi di {{ resumeText }}</span>
+        <span>Start charging at {{ resumeText }}</span>
         <input type="range" min="50" max="95" step="1" value="{{ resume }}" onInput="{{ setResume }}" onChange="{{ setResume }}" disabled="{{ locked }}" style="width: 100%; height: 44px; margin: 0; accent-color: #1B5E9E">
       </label>
       <label style="display: flex; flex-direction: column">
-        <span>Berhenti di {{ stopText }}</span>
+        <span>Stop at {{ stopText }}</span>
         <input type="range" min="55" max="100" step="1" value="{{ stop }}" onInput="{{ setStop }}" onChange="{{ setStop }}" disabled="{{ locked }}" style="width: 100%; height: 44px; margin: 0; accent-color: #1B5E9E">
       </label>
     </div>
 
     <label style="display: flex; align-items: center; justify-content: space-between; height: 48px; border-top: 1px solid #C3CDD5; margin-top: 8px">
-      <span>Jeda pengisian saat baterai 40°C</span>
+      <span>Pause charging when battery hits 40°C</span>
       <input type="checkbox" checked="{{ heatOn }}" onChange="{{ toggleHeat }}" disabled="{{ locked }}" style="width: 22px; height: 22px; margin: 0; accent-color: #1B5E9E">
     </label>
     <dl style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 14px 0; border-top: 1px solid #C3CDD5">
-      <div><dt style="font-size: 13px; color: #43535F">Suhu</dt><dd style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; color: {{ tempColor }}">{{ tempText }}</dd></div>
-      <div><dt style="font-size: 13px; color: #43535F">Kesehatan</dt><dd style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">{{ healthText }}</dd></div>
-      <div><dt style="font-size: 13px; color: #43535F">Siklus</dt><dd style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">{{ cycleText }}</dd></div>
+      <div><dt style="font-size: 13px; color: #43535F">Temperature</dt><dd style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; color: {{ tempColor }}">{{ tempText }}</dd></div>
+      <div><dt style="font-size: 13px; color: #43535F">Health</dt><dd style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">{{ healthText }}</dd></div>
+      <div><dt style="font-size: 13px; color: #43535F">Cycles</dt><dd style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">{{ cycleText }}</dd></div>
     </dl>
 
     <div style="display: flex; gap: 12px; margin-top: auto">
@@ -77,24 +77,24 @@ a{color:#1B5E9E}a:hover{color:#124272}
   <div style="flex: 1; display: flex; flex-direction: column; padding: 24px; box-sizing: border-box">
     <h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.4px">{{ historyTitle }}</h1>
     <div style="display: flex; gap: 8px; margin-top: 16px">
-      <button onClick="{{ pickDay }}" aria-pressed="{{ isDay }}" style="height: 44px; padding: 0 18px; border: 1px solid #7C8B98; border-radius: 6px; background: {{ dayBg }}; color: {{ dayInk }}; font: inherit; font-weight: 600; cursor: pointer">24 jam</button>
-      <button onClick="{{ pickWeek }}" aria-pressed="{{ isWeek }}" style="height: 44px; padding: 0 18px; border: 1px solid #7C8B98; border-radius: 6px; background: {{ weekBg }}; color: {{ weekInk }}; font: inherit; font-weight: 600; cursor: pointer">7 hari</button>
+      <button onClick="{{ pickDay }}" aria-pressed="{{ isDay }}" style="height: 44px; padding: 0 18px; border: 1px solid #7C8B98; border-radius: 6px; background: {{ dayBg }}; color: {{ dayInk }}; font: inherit; font-weight: 600; cursor: pointer">24 hours</button>
+      <button onClick="{{ pickWeek }}" aria-pressed="{{ isWeek }}" style="height: 44px; padding: 0 18px; border: 1px solid #7C8B98; border-radius: 6px; background: {{ weekBg }}; color: {{ weekInk }}; font: inherit; font-weight: 600; cursor: pointer">7 days</button>
     </div>
-    <h2 style="margin: 24px 0 8px; font-size: 14px; line-height: 20px; font-weight: 600">Isi baterai</h2>
-    <svg width="390" height="190" viewBox="0 0 390 190" role="img" aria-label="Grafik isi baterai yang naik turun di antara 55 dan 65 persen" style="display: block; flex: none">
+    <h2 style="margin: 24px 0 8px; font-size: 14px; line-height: 20px; font-weight: 600">Battery level</h2>
+    <svg width="390" height="190" viewBox="0 0 390 190" role="img" aria-label="Battery level chart moving between 55 and 65 percent" style="display: block; flex: none">
       <rect x="40" y="0" width="350" height="164" fill="#FFFFFF"></rect>
       <rect x="40" y="57.4" width="350" height="49.2" fill="#F2B632" fill-opacity="0.34"></rect>
       <polyline points="{{ socLine }}" fill="none" stroke="#1B5E9E" stroke-width="2.5" stroke-linejoin="round"></polyline>
       <g font-size="12" fill="#43535F" text-anchor="end"><text x="34" y="61">65%</text><text x="34" y="111">55%</text></g>
-      <g font-size="12" fill="#43535F"><text x="40" y="184">{{ startText }}</text><text x="390" y="184" text-anchor="end">Sekarang</text></g>
+      <g font-size="12" fill="#43535F"><text x="40" y="184">{{ startText }}</text><text x="390" y="184" text-anchor="end">Now</text></g>
     </svg>
-    <h2 style="margin: 20px 0 8px; font-size: 14px; line-height: 20px; font-weight: 600">Suhu baterai</h2>
-    <svg width="390" height="130" viewBox="0 0 390 130" role="img" aria-label="Grafik suhu baterai, tetap di bawah batas 40 derajat" style="display: block; flex: none">
+    <h2 style="margin: 20px 0 8px; font-size: 14px; line-height: 20px; font-weight: 600">Battery temperature</h2>
+    <svg width="390" height="130" viewBox="0 0 390 130" role="img" aria-label="Battery temperature chart, staying below the 40 degree limit" style="display: block; flex: none">
       <rect x="40" y="0" width="350" height="104" fill="#FFFFFF"></rect>
       <line x1="40" y1="20.8" x2="390" y2="20.8" stroke="#B84A0A" stroke-width="1.5" stroke-dasharray="5 4"></line>
       <polyline points="{{ tempLine }}" fill="none" stroke="#15232F" stroke-width="2" stroke-linejoin="round"></polyline>
       <g font-size="12" fill="#43535F" text-anchor="end"><text x="34" y="25">40°C</text><text x="34" y="77">30°C</text></g>
-      <g font-size="12" fill="#43535F"><text x="40" y="124">{{ startText }}</text><text x="390" y="124" text-anchor="end">Sekarang</text></g>
+      <g font-size="12" fill="#43535F"><text x="40" y="124">{{ startText }}</text><text x="390" y="124" text-anchor="end">Now</text></g>
     </svg>
   </div>
   </sc-if>
@@ -127,32 +127,32 @@ class Component extends DCLogic {
     const hot = s.heat && temp >= 40;
     const pct = (v) => v + '%';
     let headline, detail, color = '#1B5E9E';
-    if (error) { headline = 'Belum bisa mengatur pengisian'; detail = 'Aplikasi kontrol kipas sedang memakai SMC. Tutup aplikasi itu, lalu sambungkan lagi.'; color = '#6B7A87'; }
-    else if (s.mode === 'off') { headline = 'Perlindungan mati'; detail = 'Baterai akan diisi sampai 100% selama charger terpasang.'; color = '#6B7A87'; }
-    else if (hot) { headline = 'Pengisian dijeda karena panas'; detail = 'Baterai 41,2°C. Pengisian lanjut setelah turun ke 37°C.'; color = '#B84A0A'; }
-    else if (s.mode === 'full') { headline = 'Mengisi penuh sekali'; detail = 'Setelah 100%, batas ' + pct(s.stop) + ' berlaku lagi dengan sendirinya.'; }
-    else if (charging) { headline = 'Mengisi sampai ' + pct(s.stop); detail = 'Setelah itu pengisian berhenti sampai baterai turun ke ' + pct(s.resume) + '.'; }
-    else { headline = 'Baterai ditahan di ' + pct(soc); detail = 'Laptop memakai listrik dari charger. Pengisian mulai lagi kalau baterai turun ke ' + pct(s.resume) + '.'; }
+    if (error) { headline = 'Cannot control charging yet'; detail = 'A fan control app is using the SMC. Close that app, then reconnect.'; color = '#6B7A87'; }
+    else if (s.mode === 'off') { headline = 'Protection is off'; detail = 'The battery will charge to 100% while the charger is connected.'; color = '#6B7A87'; }
+    else if (hot) { headline = 'Charging paused: too hot'; detail = 'Battery is 41.2°C. Charging resumes after it drops to 37°C.'; color = '#B84A0A'; }
+    else if (s.mode === 'full') { headline = 'Charging to 100% once'; detail = 'After 100%, the ' + pct(s.stop) + ' limit applies again automatically.'; }
+    else if (charging) { headline = 'Charging to ' + pct(s.stop); detail = 'Charging then stops until the battery drops to ' + pct(s.resume) + '.'; }
+    else { headline = 'Holding at ' + pct(soc); detail = 'Running on charger power. Charging resumes when the battery drops to ' + pct(s.resume) + '.'; }
     const x = (v) => 4 + v * 3.68;
     const num = (e) => Number(e.target.value);
     const on = '#1B5E9E', none = 'transparent';
     return {
       headline, detail, fillColor: color, socText: pct(soc), socColor: '#FFFFFF', fillW: soc * 3.68,
-      gaugeLabel: 'Isi baterai ' + pct(soc) + ', ditahan antara ' + pct(s.resume) + ' dan ' + pct(s.stop),
+      gaugeLabel: 'Battery level ' + pct(soc) + ', held between ' + pct(s.resume) + ' and ' + pct(s.stop),
       guarded: !error && s.mode === 'protect', bandX: x(s.resume), stopX: x(s.stop), bandW: (s.stop - s.resume) * 3.68,
       resume: s.resume, stop: s.stop, resumeText: pct(s.resume), stopText: pct(s.stop), locked: error, heatOn: s.heat,
       setResume: (e) => { const v = num(e); this.setState({ resume: v, stop: Math.max(s.stop, v + 5) }); },
       setStop: (e) => { const v = num(e); this.setState({ stop: v, resume: Math.min(s.resume, v - 5) }); },
       toggleHeat: () => this.setState({ heat: !s.heat }),
-      tempText: error ? '–' : String(temp).replace('.', ',') + '°C', tempColor: hot && !error ? '#A33F06' : '#15232F',
+      tempText: error ? '–' : String(temp) + '°C', tempColor: hot && !error ? '#A33F06' : '#15232F',
       healthText: error ? '–' : '91%', cycleText: error ? '–' : '312',
-      primaryText: error ? 'Sambungkan lagi' : s.mode === 'full' ? 'Batalkan isi penuh' : 'Isi penuh sekali',
+      primaryText: error ? 'Reconnect' : s.mode === 'full' ? 'Cancel full charge' : 'Charge to 100% once',
       primary: () => this.setState(error ? { fixed: true } : { mode: s.mode === 'full' ? 'protect' : 'full' }),
-      offText: s.mode === 'off' ? 'Nyalakan perlindungan' : 'Matikan perlindungan',
+      offText: s.mode === 'off' ? 'Turn protection on' : 'Turn protection off',
       toggleOff: () => this.setState({ mode: s.mode === 'off' ? 'protect' : 'off' }),
       isNow: !history, isHistory: history, nowLine: history ? none : on, historyLine: history ? on : none,
       showNow: () => this.setState({ tab: 'now' }), showHistory: () => this.setState({ tab: 'history' }),
-      historyTitle: s.week ? 'Tujuh hari di 55–65%' : 'Seharian di 55–65%', startText: s.week ? '7 hari lalu' : '24 jam lalu',
+      historyTitle: s.week ? 'Seven days at 55–65%' : 'All day at 55–65%', startText: s.week ? '7 days ago' : '24 hours ago',
       isDay: !s.week, isWeek: s.week, dayBg: s.week ? none : '#15232F', dayInk: s.week ? '#15232F' : '#FFFFFF',
       weekBg: s.week ? '#15232F' : none, weekInk: s.week ? '#FFFFFF' : '#15232F',
       pickDay: () => this.setState({ week: false }), pickWeek: () => this.setState({ week: true }),
