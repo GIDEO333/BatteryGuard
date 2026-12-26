@@ -2,7 +2,7 @@
 
 BatteryGuard is a Windows application (.NET 10) that keeps a MacBook running Windows within a chosen battery charge range. The charger can stay plugged in while charging is stopped and resumed automatically by writing the `BCLM` charge-limit value to the Apple SMC through the `AppleSMC` driver.
 
-![BatteryGuard main window](docs/ui/batteryguard-main.png)
+![BatteryGuard now and history views](docs/ui/batteryguard-main.png)
 
 > **Warning:** this project writes values to the SMC and has only been tested on a **MacBook Pro 16-inch 2019 (MacBookPro16,1)** running Windows 10 Pro 22H2. Do not use it on other devices. Read [Prerequisites](#prerequisites) and [Limitations and warnings](#limitations-and-warnings) before installing.
 
