@@ -33,8 +33,8 @@ public class ProtocolTests
     public void Set_applies_at_once()
     {
         var r = Send("{\"cmd\":\"set\",\"stopAt\":80,\"resumeAt\":70}");
-        Assert.Equal((80, 70, 70), (r.StopAt!.Value, r.ResumeAt!.Value, r.Limit!.Value));
-        Assert.Equal((byte)70, _smc.Limit);
+        Assert.Equal((80, 70, 80), (r.StopAt!.Value, r.ResumeAt!.Value, r.Limit!.Value));
+        Assert.Equal((byte)80, _smc.Limit);   // battery 77%, stop level raised: charge
     }
 
     [Fact]

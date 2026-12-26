@@ -38,9 +38,27 @@ public sealed class ChargePolicy
 {
     private bool? _holding;
     private bool _hot;
+    private (int StopAt, bool? Holding) _before;
 
-    /// <summary>Call when the user changes settings.</summary>
+    /// <summary>Forgets everything; the next decision is like the first one.</summary>
     public void Reset() { _holding = null; _hot = false; }
+
+    /// <summary>
+    /// Call when the user changes settings. A higher stop level means "charge more", so charging starts now.
+    /// Any other change keeps what is going on: switching heat protection must not start or stop a charge.
+    /// Presses that follow each other quickly count as one change, from the first level to the last:
+    /// 77, 78, 77 changes nothing and must not leave a 1% top-up behind.
+    /// </summary>
+    public void SettingsChanged(GuardSettings before, GuardSettings after, bool sameChange = false)
+    {
+        if (!sameChange) _before = (before.StopAt, _holding);
+        _holding = after.StopAt > _before.StopAt ? false : _before.Holding;
+        if ((before.HeatProtection, before.HeatPauseC, before.HeatResumeC) != (after.HeatProtection, after.HeatPauseC, after.HeatResumeC))
+            _hot = false;
+    }
+
+    /// <summary>Call before the first decision when the hardware shows that a charge to StopAt was going on.</summary>
+    public void ContinueCharge() => _holding ??= false;
 
     public GuardDecision Decide(GuardSettings s, int soc, double? batteryTempC)
     {

@@ -6,11 +6,25 @@ public enum Tone { Charge, Heat, Idle }
 
 /// <param name="Guarded">True when the 55-65 band must be drawn on the gauge.</param>
 /// <param name="CanEdit">False when the service cannot be reached.</param>
-public sealed record StatusView(string Title, string Detail, Tone Tone, bool Guarded, bool CanEdit);
+/// <param name="Passthrough">True when the tag "passthrough" with the plug icon must be drawn next to the title.</param>
+public sealed record StatusView(string Title, string Detail, Tone Tone, bool Guarded, bool CanEdit, bool Passthrough = false);
+
+/// <summary>White plug icon as filled rectangles on a 16 x 16 grid. Drawn, because the font has no plug.</summary>
+public static class PlugIcon
+{
+    public const int Size = 16;
+    public static readonly (int X, int Y, int Width, int Height)[] Parts = [(5, 1, 2, 4), (9, 1, 2, 4), (3, 5, 10, 6), (7, 11, 2, 4)];
+}
 
 /// <summary>All status wording in one place. Null reply = service not reachable.</summary>
 public static class StatusText
 {
+    public const string PassthroughTag = "passthrough";
+
+    /// <summary>Largest battery current that still counts as "the battery is not in use".
+    /// Measured while holding: 0 mA, with short dips to about -320 mA. Unplugged it is about -1500 mA.</summary>
+    public const int IdleMa = 400;
+
     public static StatusView For(GuardReply? r, bool onAc)
     {
         if (r is null || !r.Ok)
@@ -40,7 +54,8 @@ public static class StatusText
                 $"Battery is {Celsius(r.TempC)}. Charging resumes at {Whole(r.HeatResumeC)}°C.", Tone.Heat, r.Mode == GuardMode.Protect, true),
             GuardState.FullOnce => new("Charging to 100% once", $"The {stop} limit returns automatically afterwards.", Tone.Charge, false, true),
             GuardState.Charging => new($"Charging to {stop}", $"Charging then stops until the battery drops to {resume}.", Tone.Charge, true, true),
-            _ => new($"Holding at {soc}", $"Running on charger power. Charging resumes at {resume}.", Tone.Charge, true, true),
+            _ => new($"Holding at {soc}", $"Running on charger power. Charging resumes at {resume}.", Tone.Charge, true, true,
+                Passthrough: r.State == GuardState.Holding && r.CurrentMa is >= -IdleMa and <= IdleMa),
         };
     }
 
