@@ -144,6 +144,7 @@ public static class Screen
     private static void Now(ScreenState s, Painter p, StatusView view)
     {
         p.Text(view.Title, p.Title, Theme.ToneColor(view.Tone), ContentX, p.LineBaseline(66, 32, p.Title));
+        if (view.Passthrough) DrawPassthrough(view.Title, p);
         string[] detail = Wrap(view.Detail, 14, ContentWidth, 2);
         for (int i = 0; i < detail.Length; i++)
             p.Text(detail[i], p.Regular, Theme.InkSoft, ContentX, p.LineBaseline(100 + i * 22, 22, p.Regular));
@@ -226,6 +227,30 @@ public static class Screen
             p.Text(value, p.Bold, valueColor, x, baseline);
             x += TextWidth(value, 14) + 32f;
         }
+    }
+
+    private static void DrawPassthrough(string title, Painter p)
+    {
+        const float titleTop = 66f;
+        const float titleHeight = 32f;
+        const float gapAfterTitle = 20f;
+        const float iconSize = 18f;
+        const float iconTextGap = 6f;
+
+        float titleRight = ContentX + p.MeasureText(title, p.Title);
+        float iconX = titleRight + gapAfterTitle;
+        float tagWidth = p.MeasureText(StatusText.PassthroughTag, p.Tag);
+        float endX = iconX + iconSize + iconTextGap + tagWidth;
+        if (endX > ContentX + ContentWidth) return;
+
+        float centerY = titleTop + titleHeight / 2f;
+        float iconTop = centerY - iconSize / 2f;
+        float cell = iconSize / PlugIcon.Size;
+        foreach (var part in PlugIcon.Parts)
+            p.FillRect(Color.White, iconX + part.X * cell, iconTop + part.Y * cell, part.Width * cell, part.Height * cell);
+
+        p.Text(StatusText.PassthroughTag, p.Tag, Color.White,
+            iconX + iconSize + iconTextGap, p.CenterBaseline(titleTop, titleHeight, p.Tag));
     }
 
     private static void History(ScreenState s, Painter p)
@@ -379,6 +404,7 @@ public static class Screen
         public Font Regular { get; }
         public Font Bold { get; }
         public Font Title { get; }
+        public Font Tag { get; }
 
         public Painter(Graphics g, float scale)
         {
@@ -391,6 +417,7 @@ public static class Screen
             Regular = Theme.Regular(14f * scale);
             Bold = Theme.Bold(14f * scale);
             Title = Theme.Bold(24f * scale);
+            Tag = Theme.Bold(24f * 0.6f * scale);
         }
 
         private SolidBrush Brush(Color color)
@@ -440,6 +467,9 @@ public static class Screen
             _g.DrawString(text, font, Brush(color), x * _scale, baseline * _scale - Ascent(font), TextFormat);
         }
 
+        public float MeasureText(string text, Font font) =>
+            text.Length == 0 ? 0f : _g.MeasureString(text, font, int.MaxValue, TextFormat).Width / _scale;
+
         private float Ascent(Font font) =>
             font.Size * font.FontFamily.GetCellAscent(font.Style) / font.FontFamily.GetEmHeight(font.Style);
 
@@ -467,6 +497,7 @@ public static class Screen
             Regular.Dispose();
             Bold.Dispose();
             Title.Dispose();
+            Tag.Dispose();
         }
     }
 }
